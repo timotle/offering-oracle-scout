@@ -8,8 +8,8 @@ export interface DealAnalysis {
   noi: string;
   occupancy: string;
   yearBuilt: string;
-  irr?: string;
-  equityMultiple?: string;
+  irr?: string | undefined;
+  equityMultiple?: string | undefined;
   risks: string[];
   summary: string;
   recommendation: Recommendation;
