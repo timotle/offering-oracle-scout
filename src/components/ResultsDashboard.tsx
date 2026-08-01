@@ -74,6 +74,9 @@ export function ResultsDashboard({ deal }: { deal: DealAnalysis }) {
             <AlertTriangle className="size-4 text-warning" />
             Top 5 Risks
           </h3>
+          {deal.risks.length === 0 ? (
+            <p className="mt-4 text-sm text-muted-foreground">No risks were returned for this deal.</p>
+          ) : (
           <ol className="mt-4 space-y-3">
             {deal.risks.slice(0, 5).map((risk, i) => (
               <li key={risk} className="flex gap-3 text-sm text-muted-foreground">
@@ -84,6 +87,7 @@ export function ResultsDashboard({ deal }: { deal: DealAnalysis }) {
               </li>
             ))}
           </ol>
+          )}
         </div>
 
         <div className="rounded-2xl border bg-card p-6 shadow-[var(--shadow-card)]">
