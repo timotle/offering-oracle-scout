@@ -19,7 +19,8 @@ export interface DealAnalysis {
  * n8n webhook that receives the Offering Memorandum PDF (multipart/form-data)
  * and returns the analysis JSON.
  */
-export const ANALYSIS_WEBHOOK_URL = "PASTE_YOUR_N8N_WEBHOOK_URL_HERE";
+export const ANALYSIS_WEBHOOK_URL =
+  "https://timotle.app.n8n.cloud/webhook/22d10e98-9a63-4929-836a-e399772bfd4a";
 
 const str = (v: unknown, fallback = "—"): string =>
   v === null || v === undefined || v === "" ? fallback : String(v);
