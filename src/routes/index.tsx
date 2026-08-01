@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ScanSearch } from "lucide-react";
+import { AlertCircle, ScanSearch } from "lucide-react";
 import { DealUploader } from "@/components/DealUploader";
 import { AnalysisLoader } from "@/components/AnalysisLoader";
 import { ResultsDashboard } from "@/components/ResultsDashboard";
-import { placeholderDeal, type DealAnalysis } from "@/lib/placeholder-deal";
+import { analyzeDeal, type DealAnalysis } from "@/lib/deal-analysis";
 
 const title = "DealScreen AI — Instant CRE Deal Screening";
 const description =
@@ -26,14 +26,24 @@ function Index() {
   const [file, setFile] = useState<File | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<DealAnalysis | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleAnalyze = () => {
+  const handleAnalyze = async () => {
+    if (!file) return;
     setResult(null);
+    setError(null);
     setIsAnalyzing(true);
-    setTimeout(() => {
-      setResult(placeholderDeal);
+    try {
+      setResult(await analyzeDeal(file));
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while analyzing this deal. Please try again.",
+      );
+    } finally {
       setIsAnalyzing(false);
-    }, 4200);
+    }
   };
 
   return (
@@ -62,6 +72,18 @@ function Index() {
         </div>
 
         {isAnalyzing ? <div className="mt-8"><AnalysisLoader /></div> : null}
+        {error && !isAnalyzing ? (
+          <div
+            role="alert"
+            className="mt-8 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+          >
+            <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
+            <div>
+              <p className="text-sm font-semibold text-destructive">Analysis failed</p>
+              <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+            </div>
+          </div>
+        ) : null}
         {result && !isAnalyzing ? (
           <div className="mt-10">
             <ResultsDashboard deal={result} />

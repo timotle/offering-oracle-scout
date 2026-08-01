@@ -10,7 +10,7 @@ import {
   Layers,
   AlertTriangle,
 } from "lucide-react";
-import type { DealAnalysis, Recommendation } from "@/lib/placeholder-deal";
+import type { DealAnalysis, Recommendation } from "@/lib/deal-analysis";
 
 const recStyles: Record<Recommendation, string> = {
   Buy: "bg-success/10 text-success border-success/30",
