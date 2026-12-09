@@ -66,7 +66,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
         <p className="mt-4 text-base font-semibold text-navy">
           Drag & drop your Offering Memorandum
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">or click to browse — PDF only, up to 15 MB</p>
+        <p className="mt-1 text-sm text-muted-foreground">or click to browse — PDF only, up to 100 MB. Scanned pages are read with OCR.</p>
         <input
           ref={inputRef}
           type="file"

@@ -1,0 +1,95 @@
+import { z } from "zod";
+import type { Report } from "./deal-analysis";
+
+// ---------- Chat with the OM ----------
+export const CHAT_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-chat";
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+export type ChatAnswer = {
+  ok: true; question: string; answer: string;
+  status: "Verified" | "Partly verified" | "Not in OM" | "Unverified";
+  citations: { page: number; quote: string }[]; unverifiedNumbers: number[];
+};
+const chatSchema = z.object({
+  ok: z.literal(true), question: z.string(), answer: z.string(),
+  status: z.enum(["Verified", "Partly verified", "Not in OM", "Unverified"]),
+  citations: z.array(z.object({ page: z.number(), quote: z.string() })), unverifiedNumbers: z.array(z.number()),
+});
+
+async function postJson(url: string, body: unknown, timeoutMs: number, what: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let response: Response;
+    try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: controller.signal }); }
+    catch { throw new Error(controller.signal.aborted ? `The ${what} took too long. Please try again.` : `We couldn’t reach the ${what} service. Check your connection and try again.`); }
+    let raw: unknown;
+    try { raw = await response.json(); } catch { throw new Error(`The ${what} service returned a response we couldn’t read.`); }
+    if (!response.ok || (raw && typeof raw === "object" && "ok" in raw && raw.ok === false)) {
+      throw new Error(raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string" ? raw.error : `The ${what} service couldn’t complete this request.`);
+    }
+    return raw;
+  } finally { clearTimeout(timer); }
+}
+
+export async function askOm(question: string, pages: string[], fileName: string, history: ChatTurn[]): Promise<ChatAnswer> {
+  const q = question.trim();
+  if (!q) throw new Error("Type a question first.");
+  if (q.length > 600) throw new Error("Keep questions under 600 characters.");
+  const raw = await postJson(CHAT_URL, { question: q, pages, fileName, history: history.slice(-6) }, 120_000, "chat");
+  if (!chatSchema.safeParse(raw).success) throw new Error("The chat service returned an incomplete answer.");
+  return raw as ChatAnswer;
+}
+
+// ---------- Compare deals (kept in this browser) ----------
+export const COMPARE_KEY = "dealscreen.compare.v1";
+export const MAX_COMPARE = 6;
+export type StoredLike = Pick<Storage, "getItem" | "setItem">;
+const browserStorage = (): StoredLike | null => (typeof localStorage === "undefined" ? null : localStorage);
+
+export function loadComparison(storage: StoredLike | null = browserStorage()): Report[] {
+  try { const v = JSON.parse(storage?.getItem(COMPARE_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function saveComparison(reports: Report[], storage: StoredLike | null = browserStorage()) {
+  storage?.setItem(COMPARE_KEY, JSON.stringify(reports.slice(0, MAX_COMPARE)));
+}
+export const reportKey = (r: Report) => `${r.meta.fileName}|${r.meta.processedAt}`;
+export function addToComparison(list: Report[], report: Report): Report[] {
+  return [report, ...list.filter(r => reportKey(r) !== reportKey(report))].slice(0, MAX_COMPARE);
+}
+
+/** For each core metric, the index of the deal with the best verified value (higher is better, except price per unit). */
+export function bestByMetric(reports: Report[]): Record<string, number | null> {
+  const ids = ["noi", "capRate", "irr", "dscr", "occupancy", "pricePerUnit"];
+  const out: Record<string, number | null> = {};
+  for (const id of ids) {
+    let best: number | null = null; let bestVal = 0;
+    reports.forEach((r, i) => {
+      const m = r.coreMetrics.find(x => x.id === id);
+      if (!m || m.status !== "Verified" || typeof m.raw !== "number") return;
+      const better = best === null || (id === "pricePerUnit" ? m.raw < bestVal : m.raw > bestVal);
+      if (better) { best = i; bestVal = m.raw; }
+    });
+    out[id] = reports.length > 1 ? best : null;
+  }
+  return out;
+}
+
+// ---------- Team pipeline ----------
+export const PIPELINE_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-pipeline";
+export const TEAM_KEY = "dealscreen.team.v1";
+export type PipelineDeal = {
+  id: string; savedAt: string; updatedAt: string; savedBy: string; stage: string; fileName: string;
+  notes: { at: string; by: string; text: string }[];
+  property: Report["property"]; recommendation: string; recommendationRationale: string;
+  coreMetrics: { id: string; label: string; value: string; sourceType: string; raw: number | null }[];
+  topRisks: { title: string; severity: string }[];
+};
+export type PipelineState = { stages: string[]; deals: PipelineDeal[] };
+export const isValidTeamCode = (code: string) => /^[A-Za-z0-9_-]{6,40}$/.test(code);
+
+export async function pipelineRequest(body: { action: "list" | "save" | "update" | "delete"; teamCode: string; savedBy?: string; deal?: Report; id?: string; stage?: string; note?: string }): Promise<PipelineState> {
+  if (!isValidTeamCode(body.teamCode)) throw new Error("Team code must be 6-40 letters, numbers, - or _.");
+  const raw = await postJson(PIPELINE_URL, body, 30_000, "pipeline") as Partial<PipelineState>;
+  if (!Array.isArray(raw.deals) || !Array.isArray(raw.stages)) throw new Error("The pipeline service returned an incomplete response.");
+  return { stages: raw.stages, deals: raw.deals };
+}

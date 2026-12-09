@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Download, FileJson, FileText, MapPin, ScanSearch, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Columns3, Download, FileJson, FileText, MapPin, ScanSearch, ShieldCheck, Users } from "lucide-react";
+import { ChatPanel } from "@/components/ChatPanel";
+import { useTeam } from "@/components/PipelineBoard";
+import { isValidTeamCode, pipelineRequest } from "@/lib/roadmap";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Evidence, Finding, Metric, Report } from "@/lib/deal-analysis";
@@ -24,7 +27,18 @@ function Quotes({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: 
   return <div className="mt-4 space-y-3">{evidence.map((e, i) => <div key={i} className="border-l-2 border-brand-blue/30 pl-3"><blockquote className="mb-2 break-words text-sm italic leading-6 text-muted-foreground">“{e.quote}”</blockquote><Citations evidence={[e]} rowKey={rowKey} onSelect={onSelect}/>{e.page === null && <span className="text-xs text-muted-foreground">Page unavailable</span>}</div>)}</div>;
 }
 
-export function ResultsDashboard({ report, onReset }: { report: Report; onReset: () => void }) {
+export type DashboardProps = { report: Report; onReset: () => void; pages?: string[] | null; ocrPages?: number[]; onCompare?: (report: Report) => void; onOpenPipeline?: () => void };
+export function ResultsDashboard({ report, onReset, pages = null, ocrPages = [], onCompare, onOpenPipeline }: DashboardProps) {
+  const [team] = useTeam();
+  const [pipelineMsg, setPipelineMsg] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const saveToPipeline = async () => {
+    if (!isValidTeamCode(team.code)) { onOpenPipeline?.(); return; }
+    setSaving(true); setPipelineMsg(null);
+    try { await pipelineRequest({ action: "save", teamCode: team.code, savedBy: team.name, deal: report }); setPipelineMsg(`Saved to the “${team.code}” pipeline.`); }
+    catch (e) { setPipelineMsg(e instanceof Error ? e.message : "Saving failed."); }
+    finally { setSaving(false); }
+  };
   const [tab, setTab] = useState("overview");
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<{ key: string; page: number } | null>(null);
@@ -66,11 +80,15 @@ export function ResultsDashboard({ report, onReset }: { report: Report; onReset:
     <div className="mb-6 flex flex-wrap gap-2">
       <Button variant="default" disabled={!pdf} onClick={() => { if (pdf) download(pdf, "pdf"); }}><Download/>{pdf ? "Download PDF report" : pdfError ? "PDF unavailable" : "Preparing PDF…"}</Button>
       <Button variant="outline" onClick={() => download(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }), "json")}><FileJson/>Download JSON</Button>
+      {onCompare && <Button variant="outline" onClick={() => onCompare(report)}><Columns3/>Add to comparison</Button>}
+      {onOpenPipeline && <Button variant="outline" disabled={saving} onClick={() => void saveToPipeline()}><Users/>{isValidTeamCode(team.code) ? (saving ? "Saving…" : "Save to team pipeline") : "Set up team pipeline"}</Button>}
     </div>
+    {pipelineMsg && <p role="status" className="mb-4 text-sm text-muted-foreground">{pipelineMsg}</p>}
+    {ocrPages.length > 0 && <p className="mb-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">Pages {ocrPages.join(", ")} were scanned images and were read with OCR. Check figures from those pages carefully.</p>}
     {pdfError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">{pdfError}<Button variant="outline" size="sm" onClick={() => setPdfAttempt(a => a + 1)}>Retry PDF</Button></div>}
     {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
     <Tabs value={tab} onValueChange={setTab}>
-      <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger></TabsList></div>
+      <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="chat">Ask the OM</TabsTrigger></TabsList></div>
       <TabsContent value="overview" className="mt-6 space-y-7">
         <div className="border-l-4 border-brand-blue bg-muted/50 px-5 py-4"><div className="flex flex-wrap items-center gap-3"><h2 className={sectionTitle}>Recommendation</h2><span className={cn("rounded-full border px-3 py-1 text-sm font-semibold", recommendationStyle[report.recommendation])}>{report.recommendation}</span></div><p className={cn(prose, "mt-3")}>{report.recommendationRationale}</p></div>
         <div><h2 className={sectionTitle}>Core metrics</h2><div className="mt-4 grid grid-cols-1 gap-4 min-[500px]:grid-cols-2 lg:grid-cols-3">{report.coreMetrics.map((metric, i) => <article key={i} className="min-w-0 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)]"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium text-navy">{metric.label}</h3><SourceBadge metric={metric}/></div><p className={cn("mt-4 break-words text-2xl font-semibold", metric.sourceType === "Missing" || metric.status !== "Verified" ? "text-muted-foreground" : "text-navy")}>{metric.value}</p>{metric.period && <p className="mt-2 text-xs text-muted-foreground">{metric.period}</p>}{metric.note && <p className="mt-3 break-words text-xs leading-5 text-muted-foreground">{metric.note}</p>}<div className="mt-4"><Citations evidence={metric.evidence} rowKey={`core-${i}`} onSelect={selectEvidence}/></div></article>)}</div></div>
@@ -83,6 +101,7 @@ export function ResultsDashboard({ report, onReset }: { report: Report; onReset:
       <TabsContent value="evidence" className="mt-6 space-y-7"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-brand-blue"/><h2 className={sectionTitle}>Document evidence</h2></div><div className="divide-y border-y">{evidenceRows.map(row => <article id={`evidence-${row.key}`} key={row.key} tabIndex={selected?.key === row.key ? 0 : -1} className={cn("scroll-mt-6 px-4 py-5 transition-colors", selected?.key === row.key && "bg-accent ring-2 ring-inset ring-brand-blue")}><p className="text-xs uppercase tracking-wide text-muted-foreground">{row.category}</p><h3 className="mt-1 break-words font-semibold text-navy">{row.label}</h3><p className={cn(prose, "mt-1")}>{row.value}</p>{row.evidence.length ? row.evidence.map((e, i) => <div key={i} className={cn("mt-3 border-l-2 border-brand-blue/30 pl-3", selected?.key === row.key && selected.page === e.page && "border-brand-blue")}><blockquote className="mb-2 break-words text-sm italic leading-6 text-muted-foreground">“{e.quote}”</blockquote><Citations evidence={[e]} rowKey={row.key} onSelect={selectEvidence}/>{e.page === null && <span className="text-xs text-muted-foreground">Page unavailable</span>}</div>) : <p className="mt-3 text-xs text-muted-foreground">No evidence returned.</p>}</article>)}</div>
         <section className="border-t pt-6"><h2 className={sectionTitle}>Verification</h2><div className="mt-4 flex flex-wrap gap-6"><p className="text-sm"><strong className="mr-2 text-2xl text-success">{report.validation.acceptedFields}</strong>Accepted fields</p><p className="text-sm"><strong className="mr-2 text-2xl text-destructive">{report.validation.rejectedFields}</strong>Rejected fields</p></div><h3 className="mt-5 text-sm font-medium">AI values removed because they were not found in the document</h3>{report.validation.rejected.length ? <ul className="mt-3 divide-y">{report.validation.rejected.map((r, i) => <li key={i} className="py-3 text-sm"><p className="break-words font-medium">{r.field}: <span className="font-normal text-muted-foreground">{JSON.stringify(r.value) ?? "undefined"}</span></p><p className="mt-1 break-words text-muted-foreground">Line {r.line} · {r.reason}</p></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No values were rejected.</p>}{report.validation.textTruncated && <p className="mt-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">Document text was truncated. Some information may not have been reviewed.</p>}</section>
       </TabsContent>
+      <TabsContent value="chat" className="mt-6"><ChatPanel pages={pages} fileName={report.meta.fileName}/></TabsContent>
     </Tabs>
     <footer className="mt-10 border-t pt-5 text-xs leading-6 text-muted-foreground"><p className="flex items-start gap-2"><ShieldCheck className="mt-1 size-4 shrink-0"/>{REPORT_NOTE}</p><p className="mt-3 break-words">{report.meta.fileName} · {report.meta.pageCount} pages · {report.meta.model} · {report.meta.processedAt} · {(report.meta.durationMs / 1000).toFixed(1)}s</p></footer>
   </section>;

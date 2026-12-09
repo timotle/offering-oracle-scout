@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ExtractedPdf, ExtractProgress } from "./pdf-text";
 
 export type Evidence = { page: number | null; quote: string };
 export type Metric = { id: string; label: string; value: string; raw?: number | string | null; sourceType: "Explicit" | "Calculated" | "Missing"; status: "Verified" | "Not Found" | "Unpriced"; period?: string; evidence: Evidence[]; note?: string };
@@ -17,11 +18,15 @@ export type Report = {
 
 export const ANALYZE_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-analyze";
 export const ANALYSIS_TIMEOUT_MS = 180_000;
-export const MAX_PDF_BYTES = 15 * 1024 * 1024;
+/** The browser reads the PDF text itself, so large image-heavy OMs work. */
+export const MAX_PDF_BYTES = 100 * 1024 * 1024;
+/** Fallback when the browser cannot read the PDF: the file itself is uploaded, which n8n caps at 15 MB. */
+export const MAX_DIRECT_UPLOAD_BYTES = 15 * 1024 * 1024;
+export const MIN_TEXT_CHARS = 200;
 
 export function validatePdf(file: File): string | null {
   if (!(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) return "Please select a PDF file (.pdf).";
-  if (file.size > MAX_PDF_BYTES) return "This PDF is larger than 15 MB. Please choose a smaller file.";
+  if (file.size > MAX_PDF_BYTES) return "This PDF is larger than 100 MB. Please choose a smaller file.";
   return null;
 }
 
@@ -43,17 +48,51 @@ export function parseReport(raw: unknown): Report {
   return raw as Report;
 }
 
-export async function analyzeDeal(file: File): Promise<Report> {
+export type AnalysisProgress = ExtractProgress | { stage: "analyzing" };
+export type AnalysisResult = { report: Report; pages: string[] | null; ocrPages: number[] };
+export type AnalyzeOptions = {
+  /** Reads the PDF text in the browser. Pass null to upload the file itself. */
+  extract?: ((file: File, onProgress?: (p: ExtractProgress) => void) => Promise<ExtractedPdf>) | null;
+  onProgress?: (p: AnalysisProgress) => void;
+};
+const NO_TEXT = "This PDF has no readable text, even after OCR. Upload a searchable PDF or a clearer scan.";
+
+async function defaultExtract(file: File, onProgress?: (p: ExtractProgress) => void) {
+  const { extractPdfText } = await import("./pdf-text");
+  return extractPdfText(file, onProgress);
+}
+
+export async function analyzeDeal(file: File, options: AnalyzeOptions = {}): Promise<Report> {
+  return (await analyzeDealWithText(file, options)).report;
+}
+
+export async function analyzeDealWithText(file: File, options: AnalyzeOptions = {}): Promise<AnalysisResult> {
   const validationError = validatePdf(file);
   if (validationError) throw new Error(validationError);
+  const extract = options.extract === undefined ? defaultExtract : options.extract;
+  let extracted: ExtractedPdf | null = null;
+  if (extract) {
+    try { extracted = await extract(file, options.onProgress); }
+    catch { extracted = null; }
+  }
+  if (extracted && extracted.pages.join("").replace(/\s/g, "").length < MIN_TEXT_CHARS) throw new Error(NO_TEXT);
+  if (!extracted && file.size > MAX_DIRECT_UPLOAD_BYTES) throw new Error("We couldn’t read this PDF in your browser, and it is too large (over 15 MB) to upload directly. Try a smaller or compressed copy.");
+  options.onProgress?.({ stage: "analyzing" });
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), ANALYSIS_TIMEOUT_MS);
   try {
-    const body = new FormData();
-    body.append("data", file, file.name);
+    let init: RequestInit;
+    if (extracted) {
+      init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: file.name, sizeBytes: file.size, pages: extracted.pages }), signal: controller.signal };
+    } else {
+      const body = new FormData();
+      body.append("data", file, file.name);
+      init = { method: "POST", body, signal: controller.signal };
+    }
     let response: Response;
     try {
-      response = await fetch(ANALYZE_URL, { method: "POST", body, signal: controller.signal });
+      response = await fetch(ANALYZE_URL, init);
     } catch {
       if (controller.signal.aborted) throw new Error("Analysis took longer than 180 seconds. Please try again with a smaller PDF.");
       throw new Error("We couldn’t reach the analysis service. Check your connection and try again.");
@@ -68,7 +107,7 @@ export async function analyzeDeal(file: File): Promise<Report> {
       const error = raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string" ? raw.error : "The analysis service couldn’t complete this report. Please try another file.";
       throw new Error(error);
     }
-    return parseReport(raw);
+    return { report: parseReport(raw), pages: extracted?.pages ?? null, ocrPages: extracted?.ocrPages ?? [] };
   } finally { clearTimeout(timeout); }
 }
 
