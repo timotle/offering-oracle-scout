@@ -84,7 +84,7 @@ export function ResultsDashboard({ report, onReset, pages = null, ocrPages = [],
       {onOpenPipeline && <Button variant="outline" disabled={saving} onClick={() => void saveToPipeline()}><Users/>{isValidTeamCode(team.code) ? (saving ? "Saving…" : "Save to team pipeline") : "Set up team pipeline"}</Button>}
     </div>
     {pipelineMsg && <p role="status" className="mb-4 text-sm text-muted-foreground">{pipelineMsg}</p>}
-    {ocrPages.length > 0 && <p className="mb-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">Pages {ocrPages.join(", ")} were scanned images and were read with OCR. Check figures from those pages carefully.</p>}
+    {ocrPages.length > 0 && <p className="mb-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">{ocrPages.length === 1 ? `Page ${ocrPages[0]} was a scanned image and was` : `Pages ${ocrPages.join(", ")} were scanned images and were`} read with OCR. Check figures from those pages carefully.</p>}
     {pdfError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">{pdfError}<Button variant="outline" size="sm" onClick={() => setPdfAttempt(a => a + 1)}>Retry PDF</Button></div>}
     {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
     <Tabs value={tab} onValueChange={setTab}>
