@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { FileText, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { validatePdf } from "@/lib/deal-analysis";
 
 interface Props {
   file: File | null;
@@ -18,16 +19,17 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
   const accept = useCallback(
     (candidate: File | undefined) => {
       if (!candidate) return;
-      const isPdf =
-        candidate.type === "application/pdf" || candidate.name.toLowerCase().endsWith(".pdf");
-      if (!isPdf) {
-        setError("Only PDF files are supported.");
+      if (isAnalyzing) return;
+      const validationError = validatePdf(candidate);
+      if (validationError) {
+        setError(validationError);
+        onFileChange(null);
         return;
       }
       setError(null);
       onFileChange(candidate);
     },
-    [onFileChange],
+    [onFileChange, isAnalyzing],
   );
 
   return (
@@ -36,9 +38,10 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
         role="button"
         tabIndex={0}
         aria-label="Upload an Offering Memorandum PDF"
-        onClick={() => inputRef.current?.click()}
+        aria-disabled={isAnalyzing}
+        onClick={() => { if (!isAnalyzing) inputRef.current?.click(); }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!isAnalyzing) inputRef.current?.click(); }
         }}
         onDragOver={(e) => {
           e.preventDefault();
@@ -63,17 +66,18 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
         <p className="mt-4 text-base font-semibold text-navy">
           Drag & drop your Offering Memorandum
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">or click to browse — PDF only, max 1 file</p>
+        <p className="mt-1 text-sm text-muted-foreground">or click to browse — PDF only, up to 15 MB</p>
         <input
           ref={inputRef}
           type="file"
           accept="application/pdf,.pdf"
           className="hidden"
-          onChange={(e) => accept(e.target.files?.[0])}
+          disabled={isAnalyzing}
+          onChange={(e) => { accept(e.target.files?.[0]); e.target.value = ""; }}
         />
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       {file ? (
         <div className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
@@ -86,14 +90,17 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
               </p>
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
+            disabled={isAnalyzing}
             aria-label="Remove file"
             className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-navy"
             onClick={() => onFileChange(null)}
           >
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
       ) : null}
 

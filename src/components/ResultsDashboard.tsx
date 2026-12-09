@@ -1,100 +1,89 @@
-import {
-  Building2,
-  CalendarClock,
-  CircleDollarSign,
-  Gauge,
-  MapPin,
-  Percent,
-  TrendingUp,
-  Users,
-  Layers,
-  AlertTriangle,
-} from "lucide-react";
-import type { DealAnalysis, Recommendation } from "@/lib/deal-analysis";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle2, Download, FileJson, FileText, MapPin, ScanSearch, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Evidence, Finding, Metric, Report } from "@/lib/deal-analysis";
+import { getEvidenceRows, sortRisks } from "@/lib/deal-analysis";
+import { buildPdfReport, deliverFile, reportFilename, REPORT_NOTE, SOURCE_LEGEND } from "@/lib/report-export";
+import { cn } from "@/lib/utils";
 
-const recStyles: Record<Recommendation, string> = {
-  Buy: "bg-success/10 text-success border-success/30",
-  Consider: "bg-warning/15 text-warning border-warning/40",
-  Pass: "bg-destructive/10 text-destructive border-destructive/30",
-};
+const recommendationStyle = { Buy: "border-success/30 bg-success/10 text-success", Consider: "border-warning/40 bg-warning/15 text-foreground", Pass: "border-destructive/30 bg-destructive/10 text-destructive" };
+const severityStyle = { High: "bg-destructive/10 text-destructive", Medium: "bg-warning/15 text-foreground", Low: "bg-success/10 text-success" };
+const sourceStyle = { Explicit: "bg-accent text-brand-blue", Calculated: "bg-success/10 text-success", Missing: "bg-muted text-muted-foreground" };
+const sectionTitle = "text-lg font-semibold text-navy";
+const prose = "whitespace-pre-line break-words text-sm leading-7 text-muted-foreground";
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Building2;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]">
-      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        <Icon className="size-4 text-brand-blue" />
-        {label}
-      </div>
-      <p className="mt-2 text-xl font-semibold text-navy">{value}</p>
-    </div>
-  );
+function SourceBadge({ metric }: { metric: Metric }) {
+  return <span className={cn("inline-flex rounded px-2 py-1 text-xs font-medium", sourceStyle[metric.sourceType])}>{metric.sourceType}</span>;
+}
+function Citations({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: string; onSelect: (key: string, page: number) => void }) {
+  const pages = [...new Set(evidence.flatMap(e => e.page === null ? [] : [e.page]))];
+  return <span className="inline-flex flex-wrap gap-1.5">{pages.map(page => <Button key={page} variant="outline" size="sm" className="h-7 px-2 text-xs text-brand-blue" aria-label={`View evidence on page ${page}`} onClick={() => onSelect(rowKey, page)}><FileText className="size-3"/>p. {page}</Button>)}</span>;
+}
+function Quotes({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: string; onSelect: (key: string, page: number) => void }) {
+  return <div className="mt-4 space-y-3">{evidence.map((e, i) => <div key={i} className="border-l-2 border-brand-blue/30 pl-3"><blockquote className="mb-2 break-words text-sm italic leading-6 text-muted-foreground">“{e.quote}”</blockquote><Citations evidence={[e]} rowKey={rowKey} onSelect={onSelect}/>{e.page === null && <span className="text-xs text-muted-foreground">Page unavailable</span>}</div>)}</div>;
 }
 
-export function ResultsDashboard({ deal }: { deal: DealAnalysis }) {
-  return (
-    <section className="space-y-6" aria-label="Analysis results">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[image:var(--gradient-brand)] p-6 text-primary-foreground shadow-[var(--shadow-lift)]">
-        <div>
-          <p className="text-xs uppercase tracking-widest opacity-75">Screening complete</p>
-          <h2 className="mt-1 text-2xl font-semibold">{deal.propertyName}</h2>
-          <p className="text-sm opacity-85">{deal.location}</p>
-        </div>
-        <div
-          className={`rounded-full border bg-background px-5 py-2 text-sm font-semibold ${recStyles[deal.recommendation]}`}
-        >
-          Recommendation: {deal.recommendation}
-        </div>
-      </div>
+export function ResultsDashboard({ report, onReset }: { report: Report; onReset: () => void }) {
+  const [tab, setTab] = useState("overview");
+  const [filter, setFilter] = useState("All");
+  const [selected, setSelected] = useState<{ key: string; page: number } | null>(null);
+  const [pdf, setPdf] = useState<Blob | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [pdfAttempt, setPdfAttempt] = useState(0);
+  const evidenceRows = useMemo(() => getEvidenceRows(report), [report]);
+  const metrics = [...report.coreMetrics.map((m, i) => ({ metric: m, key: `core-${i}` })), ...report.otherFacts.map((m, i) => ({ metric: m, key: `fact-${i}` }))];
+  useEffect(() => {
+    let active = true;
+    setPdf(null); setPdfError(null);
+    buildPdfReport(report).then(blob => { if (active) setPdf(blob); }).catch(() => { if (active) setPdfError("We couldn’t prepare the PDF report. Please try again."); });
+    return () => { active = false; };
+  }, [report, pdfAttempt]);
+  useEffect(() => {
+    if (tab !== "evidence" || !selected) return;
+    const timer = setTimeout(() => document.getElementById(`evidence-${selected.key}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" }), 60);
+    return () => clearTimeout(timer);
+  }, [tab, selected]);
+  const selectEvidence = (key: string, page: number) => { setSelected({ key, page }); setTab("evidence"); };
+  const download = (blob: Blob, extension: string) => { setExportError(null); void deliverFile(blob, reportFilename(report, extension)).catch(() => setExportError("The download couldn’t start. Please try again.")); };
+  const findingCard = (finding: Finding, key: string) => <article key={key} className="rounded-lg border bg-card p-5">
+    <div className="flex items-start justify-between gap-3"><h3 className="min-w-0 break-words font-semibold text-navy">{finding.title}</h3><span className={cn("shrink-0 rounded px-2 py-1 text-xs font-medium", severityStyle[finding.severity])}>{finding.severity}</span></div>
+    <p className={cn(prose, "mt-3")}>{finding.explanation}</p><Quotes evidence={finding.evidence} rowKey={key} onSelect={selectEvidence}/>
+  </article>;
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <MetricCard icon={Building2} label="Property Name" value={deal.propertyName} />
-        <MetricCard icon={MapPin} label="Location" value={deal.location} />
-        <MetricCard icon={CircleDollarSign} label="Purchase Price" value={deal.purchasePrice} />
-        <MetricCard icon={Percent} label="Cap Rate" value={deal.capRate} />
-        <MetricCard icon={Gauge} label="NOI" value={deal.noi} />
-        <MetricCard icon={Users} label="Occupancy" value={deal.occupancy} />
-        <MetricCard icon={CalendarClock} label="Year Built" value={deal.yearBuilt} />
-        {deal.irr ? <MetricCard icon={TrendingUp} label="IRR" value={deal.irr} /> : null}
-        {deal.equityMultiple ? (
-          <MetricCard icon={Layers} label="Equity Multiple" value={deal.equityMultiple} />
-        ) : null}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border bg-card p-6 shadow-[var(--shadow-card)]">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-navy">
-            <AlertTriangle className="size-4 text-warning" />
-            Top 5 Risks
-          </h3>
-          {deal.risks.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">No risks were returned for this deal.</p>
-          ) : (
-          <ol className="mt-4 space-y-3">
-            {deal.risks.slice(0, 5).map((risk, i) => (
-              <li key={risk} className="flex gap-3 text-sm text-muted-foreground">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-navy">
-                  {i + 1}
-                </span>
-                {risk}
-              </li>
-            ))}
-          </ol>
-          )}
-        </div>
-
-        <div className="rounded-2xl border bg-card p-6 shadow-[var(--shadow-card)]">
-          <h3 className="text-base font-semibold text-navy">Investment Summary</h3>
-          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{deal.summary}</p>
-        </div>
-      </div>
-    </section>
-  );
+  return <section aria-label="Analysis results" className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+      <span className="flex items-center gap-2 font-semibold text-navy"><ScanSearch className="size-5 text-brand-blue"/>DealScreen AI<span className="ml-2 hidden text-xs font-normal uppercase tracking-widest text-muted-foreground sm:inline">Investment report</span></span>
+      <Button variant="ghost" onClick={onReset}><ArrowLeft/>Analyze another deal</Button>
+    </div>
+    <header className="py-7">
+      <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-brand-blue"><CheckCircle2 className="size-4"/>Screening complete</p>
+      <h1 className="mt-3 break-words text-3xl font-semibold text-navy sm:text-4xl">{report.property.name}</h1>
+      <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0"/><span className="break-words">{report.property.location}</span></p>
+      <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 md:grid-cols-4">{[["Asset type", report.property.assetType], ["Units", report.property.units], ["Year built", report.property.yearBuilt], ["Asking price", report.property.askingPrice]].map(([label, value]) => <div key={label}><dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-base font-semibold text-navy">{value}</dd></div>)}</dl>
+    </header>
+    <div className="mb-6 flex flex-wrap gap-2">
+      <Button variant="default" disabled={!pdf} onClick={() => { if (pdf) download(pdf, "pdf"); }}><Download/>{pdf ? "Download PDF report" : pdfError ? "PDF unavailable" : "Preparing PDF…"}</Button>
+      <Button variant="outline" onClick={() => download(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }), "json")}><FileJson/>Download JSON</Button>
+    </div>
+    {pdfError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">{pdfError}<Button variant="outline" size="sm" onClick={() => setPdfAttempt(a => a + 1)}>Retry PDF</Button></div>}
+    {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
+    <Tabs value={tab} onValueChange={setTab}>
+      <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger></TabsList></div>
+      <TabsContent value="overview" className="mt-6 space-y-7">
+        <div className="border-l-4 border-brand-blue bg-muted/50 px-5 py-4"><div className="flex flex-wrap items-center gap-3"><h2 className={sectionTitle}>Recommendation</h2><span className={cn("rounded-full border px-3 py-1 text-sm font-semibold", recommendationStyle[report.recommendation])}>{report.recommendation}</span></div><p className={cn(prose, "mt-3")}>{report.recommendationRationale}</p></div>
+        <div><h2 className={sectionTitle}>Core metrics</h2><div className="mt-4 grid grid-cols-1 gap-4 min-[500px]:grid-cols-2 lg:grid-cols-3">{report.coreMetrics.map((metric, i) => <article key={i} className="min-w-0 rounded-lg border bg-card p-5 shadow-[var(--shadow-card)]"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-medium text-navy">{metric.label}</h3><SourceBadge metric={metric}/></div><p className={cn("mt-4 break-words text-2xl font-semibold", metric.sourceType === "Missing" || metric.status !== "Verified" ? "text-muted-foreground" : "text-navy")}>{metric.value}</p>{metric.period && <p className="mt-2 text-xs text-muted-foreground">{metric.period}</p>}{metric.note && <p className="mt-3 break-words text-xs leading-5 text-muted-foreground">{metric.note}</p>}<div className="mt-4"><Citations evidence={metric.evidence} rowKey={`core-${i}`} onSelect={selectEvidence}/></div></article>)}</div></div>
+        <div><h2 className={sectionTitle}>Executive summary</h2><p className={cn(prose, "mt-3")}>{report.executiveSummary}</p></div>
+        {report.missingInformation.length > 0 && <div className="border-t pt-5"><h2 className={sectionTitle}>Missing information</h2><dl className="mt-3 divide-y">{report.missingInformation.map((m, i) => <div key={i} className="py-3"><dt className="text-sm font-medium">{m.metric} <span className="ml-2 text-xs text-muted-foreground">{m.status}</span></dt>{m.reason && <dd className="mt-1 text-sm text-muted-foreground">{m.reason}</dd>}</div>)}</dl></div>}
+      </TabsContent>
+      <TabsContent value="financials" className="mt-6"><h2 className={sectionTitle}>Financial metrics &amp; property facts</h2><div className="mt-4 overflow-x-auto rounded-lg border"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-muted text-xs uppercase text-muted-foreground"><tr>{["Metric", "Value", "Source", "Period", "Page", "Evidence quote"].map(h => <th key={h} className="p-4 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y">{metrics.map(({ metric: m, key }) => <tr key={key}><th className="p-4 align-top font-medium">{m.label}</th><td className="p-4 align-top"><span className={m.status !== "Verified" ? "text-muted-foreground" : ""}>{m.value}</span>{m.note && <p className="mt-2 text-xs text-muted-foreground">{m.note}</p>}</td><td className="p-4 align-top"><SourceBadge metric={m}/></td><td className="p-4 align-top text-muted-foreground">{m.period ?? "—"}</td><td className="p-4 align-top"><Citations evidence={m.evidence} rowKey={key} onSelect={selectEvidence}/>{!m.evidence.some(e => e.page !== null) && "—"}</td><td className="max-w-sm p-4 align-top text-muted-foreground">{m.evidence.length ? m.evidence.map((e, i) => <p key={i} className="mb-2 break-words">“{e.quote}” {e.page === null ? "" : `(p. ${e.page})`}</p>) : "No evidence returned"}</td></tr>)}</tbody></table></div><p className="mt-4 text-xs leading-5 text-muted-foreground">{SOURCE_LEGEND}</p></TabsContent>
+      <TabsContent value="summary" className="mt-6 space-y-8"><div><h2 className={sectionTitle}>Executive summary</h2><p className={cn(prose, "mt-3")}>{report.executiveSummary}</p></div><div className="border-t pt-6"><h2 className={sectionTitle}>Investment thesis</h2><p className={cn(prose, "mt-3")}>{report.investmentThesis}</p></div><div className="border-t pt-6"><h2 className={sectionTitle}>Opportunities</h2><div className="mt-4 grid gap-4 md:grid-cols-2">{report.opportunities.map((f, i) => findingCard(f, `opportunity-${i}`))}</div>{report.opportunities.length === 0 && <p className={cn(prose, "mt-3")}>No opportunities were returned.</p>}</div></TabsContent>
+      <TabsContent value="risks" className="mt-6 space-y-7"><div className="flex flex-wrap items-center justify-between gap-4"><h2 className={sectionTitle}>Investment risks</h2><div className="flex flex-wrap gap-1" aria-label="Filter risks">{["All", "High", "Medium", "Low"].map(f => <Button key={f} variant={filter === f ? "default" : "outline"} size="sm" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</Button>)}</div></div><div className="grid gap-4 md:grid-cols-2">{sortRisks(report.risks).filter(r => filter === "All" || r.severity === filter).map(r => findingCard(r, `risk-${report.risks.indexOf(r)}`))}</div>{!report.risks.some(r => filter === "All" || r.severity === filter) && <p className={prose}>No risks in this category.</p>}<div className="border-t pt-6"><h2 className={sectionTitle}>Diligence questions</h2><ul className="mt-4 divide-y">{report.diligenceQuestions.map((q, i) => <li key={i} className="py-3"><label className="flex cursor-pointer items-start gap-3 text-sm leading-6"><input type="checkbox" className="mt-1 size-4 shrink-0 accent-brand-blue"/><span className="break-words">{q}</span></label></li>)}</ul>{!report.diligenceQuestions.length && <p className={prose}>No diligence questions were returned.</p>}</div></TabsContent>
+      <TabsContent value="evidence" className="mt-6 space-y-7"><div className="flex items-center gap-2"><ShieldCheck className="size-5 text-brand-blue"/><h2 className={sectionTitle}>Document evidence</h2></div><div className="divide-y border-y">{evidenceRows.map(row => <article id={`evidence-${row.key}`} key={row.key} tabIndex={selected?.key === row.key ? 0 : -1} className={cn("scroll-mt-6 px-4 py-5 transition-colors", selected?.key === row.key && "bg-accent ring-2 ring-inset ring-brand-blue")}><p className="text-xs uppercase tracking-wide text-muted-foreground">{row.category}</p><h3 className="mt-1 break-words font-semibold text-navy">{row.label}</h3><p className={cn(prose, "mt-1")}>{row.value}</p>{row.evidence.length ? row.evidence.map((e, i) => <div key={i} className={cn("mt-3 border-l-2 border-brand-blue/30 pl-3", selected?.key === row.key && selected.page === e.page && "border-brand-blue")}><blockquote className="mb-2 break-words text-sm italic leading-6 text-muted-foreground">“{e.quote}”</blockquote><Citations evidence={[e]} rowKey={row.key} onSelect={selectEvidence}/>{e.page === null && <span className="text-xs text-muted-foreground">Page unavailable</span>}</div>) : <p className="mt-3 text-xs text-muted-foreground">No evidence returned.</p>}</article>)}</div>
+        <section className="border-t pt-6"><h2 className={sectionTitle}>Verification</h2><div className="mt-4 flex flex-wrap gap-6"><p className="text-sm"><strong className="mr-2 text-2xl text-success">{report.validation.acceptedFields}</strong>Accepted fields</p><p className="text-sm"><strong className="mr-2 text-2xl text-destructive">{report.validation.rejectedFields}</strong>Rejected fields</p></div><h3 className="mt-5 text-sm font-medium">AI values removed because they were not found in the document</h3>{report.validation.rejected.length ? <ul className="mt-3 divide-y">{report.validation.rejected.map((r, i) => <li key={i} className="py-3 text-sm"><p className="break-words font-medium">{r.field}: <span className="font-normal text-muted-foreground">{JSON.stringify(r.value) ?? "undefined"}</span></p><p className="mt-1 break-words text-muted-foreground">Line {r.line} · {r.reason}</p></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No values were rejected.</p>}{report.validation.textTruncated && <p className="mt-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">Document text was truncated. Some information may not have been reviewed.</p>}</section>
+      </TabsContent>
+    </Tabs>
+    <footer className="mt-10 border-t pt-5 text-xs leading-6 text-muted-foreground"><p className="flex items-start gap-2"><ShieldCheck className="mt-1 size-4 shrink-0"/>{REPORT_NOTE}</p><p className="mt-3 break-words">{report.meta.fileName} · {report.meta.pageCount} pages · {report.meta.model} · {report.meta.processedAt} · {(report.meta.durationMs / 1000).toFixed(1)}s</p></footer>
+  </section>;
 }

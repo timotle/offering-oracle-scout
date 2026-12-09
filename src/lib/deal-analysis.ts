@@ -1,148 +1,87 @@
-export type Recommendation = "Buy" | "Consider" | "Pass";
+import { z } from "zod";
 
-export interface DealAnalysis {
-  propertyName: string;
-  location: string;
-  purchasePrice: string;
-  capRate: string;
-  noi: string;
-  occupancy: string;
-  yearBuilt: string;
-  irr?: string | undefined;
-  equityMultiple?: string | undefined;
-  risks: string[];
-  summary: string;
-  recommendation: Recommendation;
+export type Evidence = { page: number | null; quote: string };
+export type Metric = { id: string; label: string; value: string; raw?: number | string | null; sourceType: "Explicit" | "Calculated" | "Missing"; status: "Verified" | "Not Found" | "Unpriced"; period?: string; evidence: Evidence[]; note?: string };
+export type Finding = { title: string; severity: "High" | "Medium" | "Low"; explanation: string; evidence: Evidence[] };
+export type Report = {
+  ok: true; schemaVersion: string;
+  property: { name: string; location: string; assetType: string; units: string; yearBuilt: string; askingPrice: string };
+  coreMetrics: Metric[]; otherFacts: Metric[];
+  executiveSummary: string; investmentThesis: string;
+  recommendation: "Buy" | "Consider" | "Pass"; recommendationRationale: string;
+  risks: Finding[]; opportunities: Finding[]; diligenceQuestions: string[];
+  missingInformation: { metric: string; status: string; reason?: string }[];
+  validation: { acceptedFields: number; rejectedFields: number; rejected: { field: string; value: unknown; line: number; reason: string }[]; textTruncated: boolean };
+  meta: { fileName: string; pageCount: number; model: string; processedAt: string; durationMs: number; inputTokens: number | null; outputTokens: number | null };
+};
+
+export const ANALYZE_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-analyze";
+export const ANALYSIS_TIMEOUT_MS = 180_000;
+export const MAX_PDF_BYTES = 15 * 1024 * 1024;
+
+export function validatePdf(file: File): string | null {
+  if (!(file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) return "Please select a PDF file (.pdf).";
+  if (file.size > MAX_PDF_BYTES) return "This PDF is larger than 15 MB. Please choose a smaller file.";
+  return null;
 }
 
-/**
- * n8n webhook that receives the Offering Memorandum PDF (multipart/form-data)
- * and returns the analysis JSON.
- */
-export const ANALYSIS_WEBHOOK_URL =
-  "https://timotle.app.n8n.cloud/webhook/22d10e98-9a63-4929-836a-e399772bfd4a";
+const evidenceSchema = z.object({ page: z.number().nullable(), quote: z.string() });
+const metricSchema = z.object({ id: z.string(), label: z.string(), value: z.string(), raw: z.union([z.number(), z.string(), z.null()]).optional(), sourceType: z.enum(["Explicit", "Calculated", "Missing"]), status: z.enum(["Verified", "Not Found", "Unpriced"]), period: z.string().optional(), evidence: z.array(evidenceSchema), note: z.string().optional() });
+const findingSchema = z.object({ title: z.string(), severity: z.enum(["High", "Medium", "Low"]), explanation: z.string(), evidence: z.array(evidenceSchema) });
+const reportSchema = z.object({
+  ok: z.literal(true), schemaVersion: z.string(),
+  property: z.object({ name: z.string(), location: z.string(), assetType: z.string(), units: z.string(), yearBuilt: z.string(), askingPrice: z.string() }),
+  coreMetrics: z.array(metricSchema).length(6), otherFacts: z.array(metricSchema), executiveSummary: z.string(), investmentThesis: z.string(), recommendation: z.enum(["Buy", "Consider", "Pass"]), recommendationRationale: z.string(), risks: z.array(findingSchema), opportunities: z.array(findingSchema), diligenceQuestions: z.array(z.string()),
+  missingInformation: z.array(z.object({ metric: z.string(), status: z.string(), reason: z.string().optional() })),
+  validation: z.object({ acceptedFields: z.number(), rejectedFields: z.number(), rejected: z.array(z.object({ field: z.string(), value: z.unknown(), line: z.number(), reason: z.string() })), textTruncated: z.boolean() }),
+  meta: z.object({ fileName: z.string(), pageCount: z.number(), model: z.string(), processedAt: z.string(), durationMs: z.number(), inputTokens: z.number().nullable(), outputTokens: z.number().nullable() }),
+});
 
-const str = (v: unknown, fallback = "—"): string =>
-  v === null || v === undefined || v === "" ? fallback : String(v);
-
-const optional = (v: unknown): string | undefined =>
-  v === null || v === undefined || v === "" ? undefined : String(v);
-
-function pick(obj: Record<string, unknown>, keys: string[]): unknown {
-  for (const k of keys) {
-    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
-  }
-  return undefined;
+export function parseReport(raw: unknown): Report {
+  if (!reportSchema.safeParse(raw).success) throw new Error("The analysis service returned an incomplete report. Please try another file.");
+  // Validate without transforming: JSON downloads retain every original field and value.
+  return raw as Report;
 }
 
-function normalizeRecommendation(v: unknown): Recommendation {
-  const s = String(v ?? "").toLowerCase();
-  if (s.includes("buy")) return "Buy";
-  if (s.includes("pass")) return "Pass";
-  return "Consider";
-}
-
-function normalizeRisks(v: unknown): string[] {
-  if (Array.isArray(v)) {
-    return v
-      .map((r) =>
-        typeof r === "string"
-          ? r
-          : str((r as Record<string, unknown>)?.["risk"] ?? (r as Record<string, unknown>)?.["description"], ""),
-      )
-      .filter(Boolean)
-      .slice(0, 5);
-  }
-  if (typeof v === "string" && v.trim()) {
-    return v
-      .split(/\n|(?:^|\s)\d+\.\s|•/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .slice(0, 5);
-  }
-  return [];
-}
-
-/** Accepts the various shapes n8n commonly returns and maps to DealAnalysis. */
-export function normalizeAnalysis(raw: unknown): DealAnalysis {
-  let root: unknown = raw;
-  if (Array.isArray(root)) root = root[0];
-  if (root && typeof root === "object") {
-    const r = root as Record<string, unknown>;
-    if (r["json"] && typeof r["json"] === "object") root = r["json"];
-  }
-  if (root && typeof root === "object") {
-    const r = root as Record<string, unknown>;
-    for (const key of ["data", "result", "analysis", "output"]) {
-      const nested = r[key];
-      if (nested && typeof nested === "object" && !Array.isArray(nested)) {
-        root = nested;
-        break;
-      }
-    }
-  }
-
-  if (!root || typeof root !== "object") {
-    throw new Error("The analysis service returned an unexpected response.");
-  }
-  const d = root as Record<string, unknown>;
-
-  return {
-    propertyName: str(pick(d, ["propertyName", "property_name", "property", "name"])),
-    location: str(pick(d, ["location", "address", "market", "city"])),
-    purchasePrice: str(pick(d, ["purchasePrice", "purchase_price", "price", "askingPrice"])),
-    capRate: str(pick(d, ["capRate", "cap_rate", "cap"])),
-    noi: str(pick(d, ["noi", "NOI", "netOperatingIncome", "net_operating_income"])),
-    occupancy: str(pick(d, ["occupancy", "occupancyRate", "occupancy_rate"])),
-    yearBuilt: str(pick(d, ["yearBuilt", "year_built", "vintage"])),
-    irr: optional(pick(d, ["irr", "IRR", "projectedIRR", "projected_irr"])),
-    equityMultiple: optional(pick(d, ["equityMultiple", "equity_multiple", "em", "moic"])),
-    risks: normalizeRisks(pick(d, ["risks", "topRisks", "top_risks", "top5Risks", "keyRisks"])),
-    summary: str(
-      pick(d, ["summary", "investmentSummary", "investment_summary", "analysis"]),
-      "No investment summary was returned.",
-    ),
-    recommendation: normalizeRecommendation(
-      pick(d, ["recommendation", "overallRecommendation", "overall_recommendation", "verdict"]),
-    ),
-  };
-}
-
-export async function analyzeDeal(file: File): Promise<DealAnalysis> {
-  if (!ANALYSIS_WEBHOOK_URL || ANALYSIS_WEBHOOK_URL.startsWith("PASTE_YOUR")) {
-    throw new Error(
-      "The analysis endpoint isn't configured yet. Add your webhook URL to continue.",
-    );
-  }
-
-  let response: Response;
+export async function analyzeDeal(file: File): Promise<Report> {
+  const validationError = validatePdf(file);
+  if (validationError) throw new Error(validationError);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), ANALYSIS_TIMEOUT_MS);
   try {
     const body = new FormData();
-    body.append("file", file, file.name);
-    body.append("data", file, file.name); // n8n binary field aliases
-    body.append("filename", file.name);
-    response = await fetch(ANALYSIS_WEBHOOK_URL, { method: "POST", body });
-  } catch {
-    throw new Error(
-      "We couldn't reach the analysis service. Check your connection and try again.",
-    );
-  }
+    body.append("data", file, file.name);
+    let response: Response;
+    try {
+      response = await fetch(ANALYZE_URL, { method: "POST", body, signal: controller.signal });
+    } catch {
+      if (controller.signal.aborted) throw new Error("Analysis took longer than 180 seconds. Please try again with a smaller PDF.");
+      throw new Error("We couldn’t reach the analysis service. Check your connection and try again.");
+    }
+    let raw: unknown;
+    try { raw = await response.json(); }
+    catch {
+      if (controller.signal.aborted) throw new Error("Analysis took longer than 180 seconds. Please try again with a smaller PDF.");
+      throw new Error("The analysis service returned a response we couldn’t read. Please try again.");
+    }
+    if (response.status !== 200 || (raw && typeof raw === "object" && "ok" in raw && raw.ok === false)) {
+      const error = raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string" ? raw.error : "The analysis service couldn’t complete this report. Please try another file.";
+      throw new Error(error);
+    }
+    return parseReport(raw);
+  } finally { clearTimeout(timeout); }
+}
 
-  if (!response.ok) {
-    throw new Error(
-      `The analysis service returned an error (${response.status}). Please try again in a moment.`,
-    );
-  }
-
-  const text = await response.text();
-  if (!text.trim()) throw new Error("The analysis service returned an empty response.");
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new Error("The analysis service returned a response we couldn't read.");
-  }
-
-  return normalizeAnalysis(parsed);
+export type EvidenceRow = { key: string; label: string; category: string; value: string; evidence: Evidence[] };
+export function getEvidenceRows(report: Report): EvidenceRow[] {
+  return [
+    ...report.coreMetrics.map((m, i) => ({ key: `core-${i}`, label: m.label, category: "Core metric", value: m.value, evidence: m.evidence })),
+    ...report.otherFacts.map((m, i) => ({ key: `fact-${i}`, label: m.label, category: "Other fact", value: m.value, evidence: m.evidence })),
+    ...report.risks.map((r, i) => ({ key: `risk-${i}`, label: r.title, category: "Risk", value: r.explanation, evidence: r.evidence })),
+    ...report.opportunities.map((r, i) => ({ key: `opportunity-${i}`, label: r.title, category: "Opportunity", value: r.explanation, evidence: r.evidence })),
+  ];
+}
+export function sortRisks(risks: Finding[]): Finding[] {
+  const rank = { High: 0, Medium: 1, Low: 2 };
+  return [...risks].sort((a, b) => rank[a.severity] - rank[b.severity]);
 }

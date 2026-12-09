@@ -8,3 +8,7 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Validate the webhook report without normalizing its values; exports must retain the original JSON response.
+- Keep report export generation in a dynamically imported browser helper and prepare PDF blobs before the download click to preserve mobile user activation.
+- Use stable category-and-index evidence keys shared across report views so page citations select the exact evidence row.

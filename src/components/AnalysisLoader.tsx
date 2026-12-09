@@ -1,47 +1,15 @@
 import { useEffect, useState } from "react";
+import { Check, LoaderCircle } from "lucide-react";
 
-const STEPS = [
-  "Parsing offering memorandum",
-  "Extracting rent roll & financials",
-  "Benchmarking submarket comps",
-  "Modeling returns and risks",
-  "Drafting investment summary",
-];
-
+const STEPS = ["Uploading", "Reading pages", "Extracting metrics with AI", "Verifying evidence", "Building report"];
 export function AnalysisLoader() {
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    const id = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 900);
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <div className="flex flex-col items-center rounded-2xl border bg-card px-6 py-12 shadow-[var(--shadow-card)]">
-      <div className="relative size-16">
-        <div className="absolute inset-0 rounded-full border-4 border-accent" />
-        <div className="absolute inset-0 animate-spin rounded-full border-4 border-transparent border-t-brand-blue" />
-      </div>
-      <p className="mt-6 text-lg font-semibold text-navy">Analyzing your deal</p>
-      <ul className="mt-5 w-full max-w-sm space-y-2">
-        {STEPS.map((label, i) => (
-          <li
-            key={label}
-            className={
-              "flex items-center gap-3 text-sm transition-opacity " +
-              (i <= step ? "text-navy opacity-100" : "text-muted-foreground opacity-50")
-            }
-          >
-            <span
-              className={
-                "size-2 rounded-full " +
-                (i < step ? "bg-success" : i === step ? "animate-pulse bg-brand-blue" : "bg-border")
-              }
-            />
-            {label}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => { const start = Date.now(); const id = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000); return () => clearInterval(id); }, []);
+  const step = Math.min(Math.floor(elapsed / 12), STEPS.length - 1);
+  return <section className="rounded-lg border bg-card px-6 py-8 shadow-[var(--shadow-card)]" aria-label="Analysis progress" aria-busy="true">
+    <div className="flex items-center justify-between gap-4"><h2 className="text-lg font-semibold text-navy">Analyzing your deal</h2><span className="shrink-0 text-sm tabular-nums text-muted-foreground">{elapsed}s elapsed</span></div>
+    <ol className="mt-6 space-y-4">{STEPS.map((label, i) => <li key={label} className={`flex items-center gap-3 text-sm ${i > step ? "text-muted-foreground" : "text-navy"}`} aria-current={i === step ? "step" : undefined}>
+      <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${i < step ? "bg-success/10 text-success" : i === step ? "bg-accent text-brand-blue" : "bg-muted"}`}>{i < step ? <Check className="size-4"/> : i === step ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none"/> : i + 1}</span>{label}
+    </li>)}</ol>
+  </section>;
 }

@@ -4,7 +4,8 @@ import { AlertCircle, ScanSearch } from "lucide-react";
 import { DealUploader } from "@/components/DealUploader";
 import { AnalysisLoader } from "@/components/AnalysisLoader";
 import { ResultsDashboard } from "@/components/ResultsDashboard";
-import { analyzeDeal, type DealAnalysis } from "@/lib/deal-analysis";
+import { analyzeDeal, type Report } from "@/lib/deal-analysis";
+import { Button } from "@/components/ui/button";
 
 const title = "DealScreen AI — Instant CRE Deal Screening";
 const description =
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: description },
       { property: "og:title", content: title },
       { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
@@ -25,8 +28,9 @@ export const Route = createFileRoute("/")({
 function Index() {
   const [file, setFile] = useState<File | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [result, setResult] = useState<DealAnalysis | null>(null);
+  const [result, setResult] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const reset = () => { setFile(null); setResult(null); setError(null); };
 
   const handleAnalyze = async () => {
     if (!file) return;
@@ -48,13 +52,14 @@ function Index() {
 
   return (
     <main className="min-h-screen bg-[image:var(--gradient-surface)]">
-      <div className="mx-auto max-w-5xl px-6 py-16">
+      <div className={`mx-auto px-4 py-10 sm:px-6 sm:py-16 ${result ? "max-w-6xl" : "max-w-5xl"}`}>
+        {result ? <ResultsDashboard report={result} onReset={reset} /> : <>
         <header className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-navy shadow-[var(--shadow-card)]">
             <ScanSearch className="size-4 text-brand-blue" />
             DealScreen AI
           </span>
-          <h1 className="mt-6 text-4xl font-semibold tracking-tight text-navy sm:text-5xl">
+           <h1 className="mt-6 text-4xl font-semibold text-navy sm:text-5xl">
             AI Deal Screening
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
@@ -81,14 +86,11 @@ function Index() {
             <div>
               <p className="text-sm font-semibold text-destructive">Analysis failed</p>
               <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+              <Button variant="outline" className="mt-4" onClick={reset}>Try another file</Button>
             </div>
           </div>
         ) : null}
-        {result && !isAnalyzing ? (
-          <div className="mt-10">
-            <ResultsDashboard deal={result} />
-          </div>
-        ) : null}
+        </>}
       </div>
     </main>
   );
