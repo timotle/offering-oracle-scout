@@ -44,9 +44,9 @@ export function PipelineBoard({ onBack }: { onBack: () => void }) {
     <p className="mt-2 text-xs text-muted-foreground">Everyone who uses the same team code sees the same deals. Only report summaries are saved, never the OM itself.</p>
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
     {busy && !state && <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none"/>Loading pipeline…</p>}
-    {state && <div className="mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5">{state.stages.map(stage => { const deals = state.deals.filter(d => d.stage === stage); return <div key={stage} className="min-w-0 rounded-lg bg-muted/50 p-3">
-      <h2 className="mb-3 flex items-center justify-between text-sm font-semibold text-navy">{stage}<span className="text-xs font-normal text-muted-foreground">{deals.length}</span></h2>
-      <div className="space-y-3">{deals.map(d => <article key={d.id} className="rounded-md border bg-card p-3 text-sm shadow-[var(--shadow-card)]">
+    {state && <div className="pipeline-editorial-board">{state.stages.map(stage => { const deals = state.deals.filter(d => d.stage === stage); return <div key={stage} className="pipeline-editorial-lane">
+      <h2 className="pipeline-editorial-heading flex items-center justify-between text-sm font-semibold text-navy">{stage}<span className="text-xs font-normal text-muted-foreground">{deals.length}</span></h2>
+      <div className="space-y-3">{deals.map(d => <article key={d.id} className="pipeline-editorial-deal min-w-0 p-3 text-sm">
         <h3 className="break-words font-semibold text-navy">{d.property.name}</h3>
         <p className="break-words text-xs text-muted-foreground">{d.property.location}</p>
         <p className="mt-2 text-xs"><span className="font-medium">{d.recommendation}</span> · NOI {metric(d, "noi")} · Cap {metric(d, "capRate")}</p>

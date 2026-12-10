@@ -54,13 +54,13 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
           accept(e.dataTransfer.files?.[0]);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-colors",
+          "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center transition-colors",
           dragging
             ? "border-brand-blue bg-accent"
-            : "border-border bg-[image:var(--gradient-surface)] hover:border-brand-blue-light",
+            : "border-border bg-background/60 hover:border-brand-blue-light",
         )}
       >
-        <span className="flex size-14 items-center justify-center rounded-full bg-accent text-navy">
+        <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-brand-blue">
           <UploadCloud className="size-6" />
         </span>
         <p className="mt-4 text-base font-semibold text-navy">
@@ -107,7 +107,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
       <Button
         variant="hero"
         size="lg"
-        className="h-14 w-full text-base"
+        className="h-12 w-full text-base"
         disabled={!file || isAnalyzing}
         onClick={onAnalyze}
       >

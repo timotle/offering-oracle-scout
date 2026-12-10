@@ -40,7 +40,7 @@ export function ChatPanel({ pages, fileName }: { pages: string[] | null; fileNam
     <div className="flex items-start gap-3"><MessageSquare className="mt-1 size-5 shrink-0 text-brand-blue"/><div><h2 className="text-lg font-semibold text-navy">Ask the OM</h2><p className="mt-1 text-sm text-muted-foreground">Answers come only from this memorandum. Each one is checked against the quoted lines, and numbers the quotes don’t support are flagged.</p></div></div>
     {entries.length === 0 && <div className="flex flex-wrap gap-2">{SUGGESTIONS.map(s => <Button key={s} variant="outline" size="sm" className="h-auto whitespace-normal py-2 text-left" onClick={() => void ask(s)}>{s}</Button>)}</div>}
     <ol className="space-y-5" aria-live="polite">{entries.map((e, i) => <li key={i} className="space-y-3">
-      <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-navy px-4 py-2 text-sm text-primary-foreground">{e.question}</p>
+      <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{e.question}</p>
       {!e.answer && !e.error && <p className="flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none"/>Reading the OM…</p>}
       {e.error && <p role="alert" className="text-sm text-destructive">{e.error}</p>}
       {e.answer && <article className="max-w-[92%] rounded-lg border bg-card p-4 shadow-[var(--shadow-card)]">

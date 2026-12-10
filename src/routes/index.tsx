@@ -61,28 +61,28 @@ function Index() {
 
   return (
     <main className="min-h-screen bg-[image:var(--gradient-surface)]">
-      <div className={`mx-auto px-4 py-10 sm:px-6 sm:py-16 ${result || view !== "home" ? "max-w-6xl" : "max-w-5xl"}`}>
+      <header className="gallery-nav">
+        <div className="gallery-nav-inner">
+          <button type="button" className="gallery-brand" onClick={() => setView("home")}><span className="gallery-logo"><ScanSearch className="size-6" /></span>DealScreen AI</button>
+          <nav aria-label="Main navigation" className="gallery-nav-links">
+            <Button variant="ghost" aria-current={view === "home" ? "page" : undefined} onClick={() => setView("home")}><ScanSearch />Analyze</Button>
+            <Button variant="ghost" aria-current={view === "compare" ? "page" : undefined} onClick={() => setView("compare")}><Columns3 />Compare deals{compare.length ? ` (${compare.length})` : ""}</Button>
+            <Button variant="ghost" aria-current={view === "pipeline" ? "page" : undefined} onClick={() => setView("pipeline")}><Users />Team pipeline</Button>
+          </nav>
+        </div>
+      </header>
+      <div className={result || view !== "home" ? "gallery-workspace" : "gallery-upload-workspace"}>
         {view === "compare" ? <CompareView reports={compare} onBack={() => setView("home")} onClear={() => updateCompare([])} onRemove={r => updateCompare(compare.filter(x => reportKey(x) !== reportKey(r)))} onOpen={r => { setResult({ report: r, pages: null, ocrPages: [] }); setView("home"); }} />
         : view === "pipeline" ? <PipelineBoard onBack={() => setView("home")} />
         : result ? <ResultsDashboard report={result.report} pages={result.pages} ocrPages={result.ocrPages} onReset={reset} onCompare={r => { updateCompare(addToComparison(compare, r)); setView("compare"); }} onOpenPipeline={() => setView("pipeline")} /> : <>
         <header className="text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border bg-card px-4 py-1.5 text-xs font-medium uppercase tracking-widest text-navy shadow-[var(--shadow-card)]">
-            <ScanSearch className="size-4 text-brand-blue" />
-            DealScreen AI
-          </span>
-           <h1 className="mt-6 text-4xl font-semibold text-navy sm:text-5xl">
-            AI Deal Screening
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
+          <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">AI Deal Screening</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground">
             Upload an Offering Memorandum and receive an instant investment summary.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <Button variant="outline" onClick={() => setView("compare")}><Columns3 />Compare deals{compare.length ? ` (${compare.length})` : ""}</Button>
-            <Button variant="outline" onClick={() => setView("pipeline")}><Users />Team pipeline</Button>
-          </div>
         </header>
 
-        <div className="mt-12 rounded-3xl border bg-card p-6 shadow-[var(--shadow-card)] sm:p-8">
+        <div className="mt-8 rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
           <DealUploader
             file={file}
             onFileChange={setFile}
