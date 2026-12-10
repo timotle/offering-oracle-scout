@@ -90,6 +90,14 @@ export type PipelineDeal = {
 export type PipelineState = { stages: string[]; deals: PipelineDeal[] };
 export const isValidTeamCode = (code: string) => /^[A-Za-z0-9_-]{6,40}$/.test(code);
 
+/** Saves a report to the team pipeline unless the same deal is already there. */
+export async function saveDealOnce(report: Report, team: { code: string; name?: string }): Promise<{ saved: true } | { saved: false; stage: string }> {
+  const current = await pipelineRequest({ action: "list", teamCode: team.code });
+  const existing = current.deals.find(d => sameDeal({ fileName: d.fileName, name: d.property.name }, { fileName: report.meta.fileName, name: report.property.name }));
+  if (existing) return { saved: false, stage: existing.stage };
+  await pipelineRequest({ action: "save", teamCode: team.code, savedBy: team.name ?? "", deal: report });
+  return { saved: true };
+}
 export async function pipelineRequest(body: { action: "list" | "save" | "update" | "delete"; teamCode: string; savedBy?: string; deal?: Report; id?: string; stage?: string; note?: string }): Promise<PipelineState> {
   if (!isValidTeamCode(body.teamCode)) throw new Error("Team code must be 6-40 letters, numbers, - or _.");
   const raw = await postJson(PIPELINE_URL, body, 30_000, "pipeline") as Partial<PipelineState>;

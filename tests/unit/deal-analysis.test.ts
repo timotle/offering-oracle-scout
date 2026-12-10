@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { ANALYZE_URL, ANALYSIS_TIMEOUT_MS, MAX_DIRECT_UPLOAD_BYTES, MAX_PDF_BYTES, analyzeDeal, analyzeDealWithText, parseReport, sortRisks, validatePdf } from "../src/lib/deal-analysis";
-import { itemsToText, pagesNeedingOcr } from "../src/lib/pdf-text";
-import { sampleReport } from "./fixtures";
+import { ANALYZE_URL, ANALYSIS_TIMEOUT_MS, MAX_DIRECT_UPLOAD_BYTES, MAX_PDF_BYTES, analyzeDeal, analyzeDealWithText, parseReport, sortRisks, validatePdf } from "../../src/lib/deal-analysis";
+import { itemsToText, pagesNeedingOcr } from "../../src/lib/pdf-text";
+import { sampleReport } from "../fixtures";
 
 const originalFetch = globalThis.fetch;
 const originalTimeout = globalThis.setTimeout;
