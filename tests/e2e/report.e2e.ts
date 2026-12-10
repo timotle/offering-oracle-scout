@@ -15,6 +15,18 @@ test("uploading an OM produces a report with the six core metrics", async ({ pag
     await expect(metrics.getByRole("heading", { name: label, exact: true })).toBeVisible();
 });
 
+test("deal snapshot under the executive summary draws only verified values", async ({ page }) => {
+  await analyze(page, PDF.cedar);
+  const snapshot = page.getByRole("region", { name: "Deal snapshot" });
+  await expect(snapshot).toBeVisible();
+  await expect(snapshot.getByTestId("occupancy-arc")).toHaveCount(1);
+  await expect(snapshot.getByTestId("bar-capRate")).toContainText("Unpriced");
+  // The snapshot sits directly below the executive summary.
+  const summary = await page.locator(".gallery-summary").boundingBox();
+  const box = await snapshot.boundingBox();
+  expect(box!.y).toBeGreaterThan(summary!.y + summary!.height - 1);
+});
+
 test("clicking a metric citation opens the matching evidence", async ({ page }) => {
   await analyze(page, PDF.cedar);
   await page.getByRole("button", { name: "View evidence on page 3" }).first().click();
