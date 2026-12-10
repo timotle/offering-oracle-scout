@@ -120,6 +120,12 @@ export function getEvidenceRows(report: Report): EvidenceRow[] {
     ...report.opportunities.map((r, i) => ({ key: `opportunity-${i}`, label: r.title, category: "Opportunity", value: r.explanation, evidence: r.evidence })),
   ];
 }
+/** Keyword search (every word must match) plus an optional type filter for the Evidence tab. */
+export const ALL_TYPES = "All types";
+export function filterEvidence(rows: EvidenceRow[], query: string, type: string = ALL_TYPES): EvidenceRow[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return rows.filter(r => (type === ALL_TYPES || r.category === type) && words.every(w => [r.category, r.label, r.value, ...r.evidence.map(e => e.quote)].join(" ").toLowerCase().includes(w)));
+}
 export function sortRisks(risks: Finding[]): Finding[] {
   const rank = { High: 0, Medium: 1, Low: 2 };
   return [...risks].sort((a, b) => rank[a.severity] - rank[b.severity]);

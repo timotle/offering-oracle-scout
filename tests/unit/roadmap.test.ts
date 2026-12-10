@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
-import { CHAT_URL, MAX_COMPARE, PIPELINE_URL, addToComparison, askOm, bestByMetric, isValidTeamCode, loadComparison, pipelineRequest, saveComparison } from "../src/lib/roadmap";
-import { sampleReport } from "./fixtures";
-import type { Report } from "../src/lib/deal-analysis";
+import { CHAT_URL, MAX_COMPARE, PIPELINE_URL, addToComparison, askOm, bestByMetric, isValidTeamCode, loadComparison, pipelineRequest, saveComparison } from "../../src/lib/roadmap";
+import { sampleReport } from "../fixtures";
+import type { Report } from "../../src/lib/deal-analysis";
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
