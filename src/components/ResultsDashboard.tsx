@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Columns3, Download, FileJson, FileText, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 import { ChatPanel } from "@/components/ChatPanel";
+import { MetricsSnapshot } from "@/components/MetricsSnapshot";
 import { useTeam } from "@/components/PipelineBoard";
 import { isValidTeamCode, saveDealOnce } from "@/lib/roadmap";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,7 @@ export function ResultsDashboard({ report, onReset, pages = null, ocrPages = [],
         <div className="gallery-editorial">
         <div className="gallery-recommendation rounded-xl border border-border border-l-4 border-l-brand-blue bg-card px-5 py-5"><div className="flex flex-wrap items-center gap-3"><h2 className={sectionTitle}>Recommendation</h2><span className={cn("rounded-full border px-3 py-1 text-sm font-semibold", recommendationStyle[report.recommendation])}>{report.recommendation}</span></div><p className={cn(prose, "mt-3")}>{report.recommendationRationale}</p></div>
         <div className="gallery-summary"><h2 className={sectionTitle}>Executive summary</h2><p className={cn(prose, "mt-3")}>{report.executiveSummary}</p></div>
+        <MetricsSnapshot metrics={report.coreMetrics}/>
         </div>
         <div className="gallery-metrics"><h2 className={sectionTitle}>Core metrics</h2><div className="gallery-metric-grid mt-3">{[0, 1].map(col => <div key={col} className="gallery-metric-col">{report.coreMetrics.map((metric, i) => i % 2 === col ? <article key={i} style={{ order: i }} className="gallery-metric min-w-0 rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h3 className="min-w-0 break-words text-sm font-medium text-navy">{metric.label}</h3><SourceBadge metric={metric}/></div><p className={cn("mt-3 break-words text-2xl font-semibold tabular-nums sm:text-[1.8rem]", metric.sourceType === "Missing" || metric.status !== "Verified" ? "text-muted-foreground" : "text-navy")}>{metric.value}</p>{metric.period && <p className="mt-2 text-xs text-muted-foreground">{metric.period}</p>}{metric.note && <p className="mt-3 break-words text-xs leading-5 text-muted-foreground">{metric.note}</p>}{metric.evidence.some(e => e.page !== null) && <div className="mt-3"><Citations evidence={metric.evidence} rowKey={`core-${i}`} onSelect={selectEvidence}/></div>}</article> : null)}</div>)}</div></div>
         </div>
