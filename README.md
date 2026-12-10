@@ -5,7 +5,7 @@ The Lovable frontend for DealScreen AI: upload a commercial real estate offering
 - Live app: https://offering-oracle-scout.lovable.app
 - Backend workflows, docs, slides and videos: https://github.com/timotle/DealScreenAI
 
-Lovable syncs the `main` branch of this repo. Work on a branch, open a pull request, and merge only when CI is green. Publish from Lovable after merging.
+Lovable syncs the `main` branch of this repo. Work on a branch, open a pull request, and merge only when CI is green. Publish from Lovable after merging (Publish, then Publish changes).
 
 ## Stack
 
