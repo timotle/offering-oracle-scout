@@ -43,6 +43,7 @@ export function PipelineBoard({ onBack }: { onBack: () => void }) {
     </form>
     <p className="mt-2 text-xs text-muted-foreground">Everyone who uses the same team code sees the same deals. Only report summaries are saved, never the OM itself.</p>
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+    {state && !error && <p role="status" className="mt-4 rounded-md border border-border bg-card px-4 py-3 text-sm">{state.deals.length ? <>Pipeline <strong>“{team.code}”</strong> is open with {state.deals.length} {state.deals.length === 1 ? "deal" : "deals"}.</> : <>Pipeline <strong>“{team.code}”</strong> is open. No deals yet: analyze an OM and click <strong>Save to pipeline</strong> on the report.</>}</p>}
     {busy && !state && <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin motion-reduce:animate-none"/>Loading pipeline…</p>}
     {state && <div className="pipeline-editorial-board">{state.stages.map(stage => { const deals = state.deals.filter(d => d.stage === stage); return <div key={stage} className="pipeline-editorial-lane">
       <h2 className="pipeline-editorial-heading flex items-center justify-between text-sm font-semibold text-navy">{stage}<span className="text-xs font-normal text-muted-foreground">{deals.length}</span></h2>
