@@ -60,3 +60,10 @@ test("pipeline requests validate the team code and the response", async () => {
   }) as typeof fetch;
   expect(await pipelineRequest({ action: "list", teamCode: "cbre-team-1" })).toEqual({ stages: ["New"], deals: [] });
 });
+
+test("comparison keeps one copy of a re-analyzed deal", () => {
+  const again = { ...sampleReport, meta: { ...sampleReport.meta, processedAt: "2026-12-10T00:00:00Z" } };
+  const list = addToComparison(addToComparison([], sampleReport), again);
+  expect(list).toHaveLength(1);
+  expect(list[0].meta.processedAt).toBe("2026-12-10T00:00:00Z");
+});

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Columns3, Download, FileJson, FileText, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 import { ChatPanel } from "@/components/ChatPanel";
 import { useTeam } from "@/components/PipelineBoard";
-import { isValidTeamCode, pipelineRequest } from "@/lib/roadmap";
+import { isValidTeamCode, pipelineRequest, sameDeal } from "@/lib/roadmap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,13 +31,18 @@ function Quotes({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: 
 export type DashboardProps = { report: Report; onReset: () => void; pages?: string[] | null; ocrPages?: number[]; onCompare?: (report: Report) => void; onOpenPipeline?: () => void };
 export function ResultsDashboard({ report, onReset, pages = null, ocrPages = [], onCompare, onOpenPipeline }: DashboardProps) {
   const [team] = useTeam();
-  const [pipelineMsg, setPipelineMsg] = useState<string | null>(null);
+  const [pipelineMsg, setPipelineMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const saveToPipeline = async () => {
     if (!isValidTeamCode(team.code)) { onOpenPipeline?.(); return; }
     setSaving(true); setPipelineMsg(null);
-    try { await pipelineRequest({ action: "save", teamCode: team.code, savedBy: team.name, deal: report }); setPipelineMsg(`Saved to the “${team.code}” pipeline.`); }
-    catch (e) { setPipelineMsg(e instanceof Error ? e.message : "Saving failed."); }
+    try {
+      const current = await pipelineRequest({ action: "list", teamCode: team.code });
+      const existing = current.deals.find(d => sameDeal({ fileName: d.fileName, name: d.property.name }, { fileName: report.meta.fileName, name: report.property.name }));
+      if (existing) setPipelineMsg({ ok: true, text: `${report.property.name} is already in the “${team.code}” pipeline (${existing.stage}). It was not added twice.` });
+      else { await pipelineRequest({ action: "save", teamCode: team.code, savedBy: team.name, deal: report }); setPipelineMsg({ ok: true, text: `Saved to the “${team.code}” pipeline under New.` }); }
+    }
+    catch (e) { setPipelineMsg({ ok: false, text: e instanceof Error ? e.message : "Saving failed." }); }
     finally { setSaving(false); }
   };
   const [tab, setTab] = useState("overview");
@@ -91,7 +96,7 @@ export function ResultsDashboard({ report, onReset, pages = null, ocrPages = [],
       {onCompare && <Button variant="outline" onClick={() => onCompare(report)}><Columns3/>Add to comparison</Button>}
       {onOpenPipeline && <Button variant="outline" disabled={saving} onClick={() => void saveToPipeline()}><Users/>{isValidTeamCode(team.code) ? (saving ? "Saving…" : "Save to team pipeline") : "Set up team pipeline"}</Button>}
     </div>
-    {pipelineMsg && <p role="status" className="mb-4 text-sm text-muted-foreground">{pipelineMsg}</p>}
+    {onOpenPipeline && (pipelineMsg || isValidTeamCode(team.code)) && <div role="status" className={cn("mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm", pipelineMsg && !pipelineMsg.ok ? "border-destructive text-destructive" : "border-border bg-card")}><span>{pipelineMsg ? pipelineMsg.text : <>Team pipeline <strong>“{team.code}”</strong> is set up. Click Save to team pipeline to add this deal.</>}</span>{pipelineMsg?.ok && <Button variant="outline" size="sm" onClick={onOpenPipeline}><Users/>View pipeline</Button>}</div>}
     {ocrPages.length > 0 && <p className="mb-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">{ocrPages.length === 1 ? `Page ${ocrPages[0]} was a scanned image and was` : `Pages ${ocrPages.join(", ")} were scanned images and were`} read with OCR. Check figures from those pages carefully.</p>}
     {pdfError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">{pdfError}<Button variant="outline" size="sm" onClick={() => setPdfAttempt(a => a + 1)}>Retry PDF</Button></div>}
     {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}

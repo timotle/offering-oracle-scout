@@ -53,8 +53,11 @@ export function saveComparison(reports: Report[], storage: StoredLike | null = b
   storage?.setItem(COMPARE_KEY, JSON.stringify(reports.slice(0, MAX_COMPARE)));
 }
 export const reportKey = (r: Report) => `${r.meta.fileName}|${r.meta.processedAt}`;
+/** Same deal = same file and property name, even if analyzed again. */
+export const sameDeal = (a: { fileName: string; name: string }, b: { fileName: string; name: string }) => a.fileName.toLowerCase() === b.fileName.toLowerCase() && a.name.trim().toLowerCase() === b.name.trim().toLowerCase();
+const dealOf = (r: Report) => ({ fileName: r.meta.fileName, name: r.property.name });
 export function addToComparison(list: Report[], report: Report): Report[] {
-  return [report, ...list.filter(r => reportKey(r) !== reportKey(report))].slice(0, MAX_COMPARE);
+  return [report, ...list.filter(r => reportKey(r) !== reportKey(report) && !sameDeal(dealOf(r), dealOf(report)))].slice(0, MAX_COMPARE);
 }
 
 /** For each core metric, the index of the deal with the best verified value (higher is better, except price per unit). */
