@@ -1,74 +1,39 @@
-# Offering Oracle Scout
+# DealScreen AI (app)
 
-Build a modern AI-powered commercial real estate deal screening application called "DealScreen AI".
+The Lovable frontend for DealScreen AI: upload a commercial real estate offering memorandum (PDF) and get an evidence-backed screening report in about 10 to 15 seconds. Every number links to the OM page it came from.
 
-Requirements:
+- Live app: https://offering-oracle-scout.lovable.app
+- Backend workflows, docs, slides and videos: https://github.com/timotle/DealScreenAI
 
-- Clean, modern UI with a white, navy, and blue color palette.
+Lovable syncs the `main` branch of this repo. Work on a branch, open a pull request, and merge only when CI is green. Publish from Lovable after merging.
 
-- Large title: "AI Deal Screening"
+## Stack
 
-- Subtitle: "Upload an Offering Memorandum and receive an instant investment summary."
+TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with bun. The app reads PDF text in the browser (pdf.js, with tesseract.js OCR for scanned pages) and calls three n8n webhooks:
 
-The homepage should include:
+| Webhook | Set in | Used for |
+|---|---|---|
+| `dealscreen-analyze` | `src/lib/deal-analysis.ts` (`ANALYZE_URL`) | The screening report |
+| `dealscreen-chat` | `src/lib/roadmap.ts` (`CHAT_URL`) | Ask the OM |
+| `dealscreen-pipeline` | `src/lib/roadmap.ts` (`PIPELINE_URL`) | Team pipeline |
 
-1. A drag-and-drop PDF upload area that only accepts PDF files.
+Compare deals is stored in the browser (localStorage).
 
-2. A large "Analyze Deal" button.
-
-3. A loading animation while analysis is running.
-
-4. A results dashboard that appears after analysis.
-
-The results dashboard should display these fields in clean cards:
-
-- Property Name
-
-- Location
-
-- Purchase Price
-
-- Cap Rate
-
-- NOI
-
-- Occupancy
-
-- Year Built
-
-- IRR (if available)
-
-- Equity Multiple (if available)
-
-- Top 5 Risks
-
-- Investment Summary
-
-- Overall Recommendation (Buy / Consider / Pass)
-
-Use React and TypeScript.
-
-Do not connect any backend yet. Only build the frontend and use placeholder data.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://offering-oracle-scout.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/7f9d3b32-56cd-47fc-abea-99f32240438d).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Develop
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
 ```
+
+## Tests
+
+| Command | What it runs |
+|---|---|
+| `bun run test:unit` | Unit tests in `tests/unit` |
+| `bun run test:integration` | Analyze, compare, Ask the OM, PDF export and pipeline flows against an in-memory fake of the n8n webhooks (`tests/integration`) |
+| `bun run test:e2e` | Playwright end-to-end tests in Chromium with the webhooks mocked (`tests/e2e/*.e2e.ts`) |
+| `bun run test:coverage` | Unit and integration tests with coverage |
+| `bun run typecheck` / `bun run lint:ci` / `bun run build` | Type check, lint, production build |
+
+No test calls the real n8n or OpenAI. GitHub Actions (`.github/workflows/ci.yml`) runs all of the above on every pull request and every push to `main`.
