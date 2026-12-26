@@ -9,7 +9,7 @@ Lovable syncs the `main` branch of this repo. Work on a branch, open a pull requ
 
 ## Stack
 
-TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with bun. The app reads PDF text in the browser (pdf.js, with tesseract.js OCR for scanned pages) and calls three n8n webhooks:
+TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with bun. The app reads PDF text in the browser (pdf.js, with tesseract.js OCR for scanned pages) and calls three n8n webhooks. Their address comes from `VITE_N8N_BASE_URL` (see `.env.example`; the default is the author's n8n):
 
 | Webhook | Set in | Used for |
 |---|---|---|
@@ -17,7 +17,18 @@ TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with 
 | `dealscreen-chat` | `src/lib/roadmap.ts` (`CHAT_URL`) | Ask the OM |
 | `dealscreen-pipeline` | `src/lib/roadmap.ts` (`PIPELINE_URL`) | Team pipeline |
 
-Compare deals is stored in the browser (localStorage).
+Compare deals and underwriting assumptions are stored in the browser (localStorage).
+
+## Where things are
+
+| File | What it does |
+|---|---|
+| `src/lib/underwriting.ts` | IRR, DSCR, price for a target return, scenarios and sensitivity tables. Plain arithmetic, no AI |
+| `src/components/PageViewer.tsx` | The cited PDF page with the quoted line highlighted |
+| `src/components/CrossChecks.tsx` | Checks of the OM against itself, made by the n8n verification code |
+| `src/data/sample-report.json` | The fictional sample report. Rebuild it from the DealScreenAI repo with `node n8n/eval/sample-reports.mjs ../offering-oracle-scout` |
+
+Reports made before the stricter verification have no confidence or cross-checks. The app still opens them.
 
 ## Develop
 
