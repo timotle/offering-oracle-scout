@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import cedar from "../data/cedar-report.json";
 import harbor from "../../src/data/sample-report.json";
 import { toCsv } from "../../src/lib/csv";
-import { analyzeDeal, getEvidenceRows, parseReport } from "../../src/lib/deal-analysis";
+import { analyzeDeal, fullQuote, getEvidenceRows, parseReport } from "../../src/lib/deal-analysis";
 import { findQuote, itemsToLines } from "../../src/lib/pdf-text";
 import { buildPdfReport } from "../../src/lib/report-export";
 import { COMPARE_KEY, comparisonRows, loadComparison, pipelineRequest, saveComparison } from "../../src/lib/roadmap";
@@ -19,6 +19,14 @@ test("a quote is found as the exact text items of its line", () => {
   expect(findQuote(items, "Occupancy  97.5%")).toEqual([5, 6]);
   expect(findQuote(items, "Not on this page at all")).toEqual([]);
   expect(findQuote(items, "")).toEqual([]);
+});
+test("a wrapped sentence is highlighted on every line it covers, and shown whole", () => {
+  const wrapped = [at("The projected rent growth has not been", 50, 700), at("earned as trailing rent. Lease terms follow.", 50, 680), at("Next heading", 50, 660)];
+  expect(findQuote(wrapped, "The projected rent growth has not been", "earned as trailing rent.")).toEqual([0, 1]);
+  expect(findQuote(wrapped, "The projected rent growth has not been", "words from somewhere else.")).toEqual([0]);
+  expect(findQuote(wrapped, "The projected rent growth has not been")).toEqual([0]);
+  expect(fullQuote({ page: 3, quote: "has not been", continues: "earned." })).toBe("has not been earned.");
+  expect(fullQuote({ page: 3, quote: "Occupancy 97.5%" })).toBe("Occupancy 97.5%");
 });
 test("CSV text is quoted, and text that would run as a formula is disarmed", () => {
   expect(toCsv([["Name, with comma", 'He said "hi"', 12.5, null, -3]])).toBe('"Name, with comma","He said ""hi""",12.5,,-3');

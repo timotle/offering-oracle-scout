@@ -1,5 +1,5 @@
 import type { Report } from "./deal-analysis";
-import { getEvidenceRows, sortRisks } from "./deal-analysis";
+import { fullQuote, getEvidenceRows, sortRisks } from "./deal-analysis";
 
 export const SOURCE_LEGEND = "Explicit = printed in OM, Calculated = derived from verified OM values, Missing = not in OM";
 export const REPORT_NOTE = "Figures are extracted from the uploaded OM and verified against the cited page text. Always confirm against source documents.";
@@ -60,7 +60,7 @@ export async function buildPdfReport(report: Report): Promise<Blob> {
   const findings = (title: string, items: Report["risks"]) => {
     heading(title);
     if (!items.length) text("None returned.");
-    items.forEach(r => { text(`${r.severity}: ${r.title}`, 12); text(r.explanation); r.evidence.forEach(e => text(`${e.page === null ? "Page unavailable" : `p. ${e.page}`} — ${e.quote}`)); });
+    items.forEach(r => { text(`${r.severity}: ${r.title}`, 12); text(r.explanation); r.evidence.forEach(e => text(`${e.page === null ? "Page unavailable" : `p. ${e.page}`} — ${fullQuote(e)}`)); });
   };
   findings("Risks", sortRisks(report.risks)); findings("Opportunities", report.opportunities);
   heading("Diligence questions"); report.diligenceQuestions.forEach((q, i) => text(`${i + 1}. ${q}`));
@@ -68,7 +68,7 @@ export async function buildPdfReport(report: Report): Promise<Blob> {
   if (!report.missingInformation.length) text("None returned.");
   report.missingInformation.forEach(m => text(`${m.metric} — ${m.status}${m.reason ? `: ${m.reason}` : ""}`));
   heading("Evidence");
-  table(["Metric / finding", "Value", "Page", "Evidence quote"], getEvidenceRows(report).flatMap(r => (r.evidence.length ? r.evidence : [{ page: null, quote: "No evidence returned" }]).map(e => [r.label, r.value, e.page === null ? "—" : String(e.page), e.quote])));
+  table(["Metric / finding", "Value", "Page", "Evidence quote"], getEvidenceRows(report).flatMap(r => (r.evidence.length ? r.evidence : [{ page: null, quote: "No evidence returned" }]).map(e => [r.label, r.value, e.page === null ? "—" : String(e.page), fullQuote(e)])));
   heading("Verification"); text(`Accepted fields: ${report.validation.acceptedFields} | Rejected fields: ${report.validation.rejectedFields}`);
   if (report.validation.textTruncated) text("Document text was truncated during analysis.");
   report.validation.narrative?.unsupported.forEach(u => text(`Number in the text not found in the OM | ${u.section}: ${u.text}`));

@@ -28,8 +28,8 @@ export function itemsToLines(items: TextItemLike[]): TextLine[] {
 }
 export const itemsToText = (items: TextItemLike[]): string => itemsToLines(items).map(l => l.text).join("\n");
 
-/** The text items that print a quote. Quotes are whole lines of the same text, so this is a lookup, not a guess. */
-export function findQuote(items: TextItemLike[], quote: string): number[] {
+/** The text items that print a quote, and the lines it continues on. Quotes are whole lines of the same text, so this is a lookup, not a guess. */
+export function findQuote(items: TextItemLike[], quote: string, continues = ""): number[] {
   const plain = (s: string) => s.replace(/\s+/g, " ").trim();
   const wanted = plain(quote);
   if (!wanted) return [];
@@ -37,7 +37,17 @@ export function findQuote(items: TextItemLike[], quote: string): number[] {
   // Very long lines are cut at 500 characters by the workflow, and n8n may join a table row differently.
   const squeezed = (s: string) => s.replace(/\s/g, "");
   const hit = lines.find(l => l.text === wanted) ?? lines.find(l => l.text.startsWith(wanted)) ?? lines.find(l => squeezed(l.text) === squeezed(wanted)) ?? (wanted.length >= 12 ? lines.find(l => l.text.includes(wanted)) : undefined);
-  return hit?.items ?? [];
+  if (!hit) return [];
+  const found = [...hit.items];
+  // Follow the wrapped sentence line by line, and stop as soon as a line does not carry it on.
+  let rest = squeezed(continues);
+  for (const line of lines.slice(lines.indexOf(hit) + 1)) {
+    const text = squeezed(line.text);
+    if (!rest || !text || !(rest.startsWith(text) || text.startsWith(rest))) break;
+    found.push(...line.items);
+    rest = rest.slice(text.length);
+  }
+  return found;
 }
 
 /** pdf.js with its worker set up. */

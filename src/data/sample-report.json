@@ -468,6 +468,21 @@
    ]
   },
   {
+   "title": "The OM contradicts itself: Occupancy",
+   "severity": "Medium",
+   "explanation": "The OM prints 95.5% on page 1 and 91% on page 3.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Occupancy: 95.5%"
+    },
+    {
+     "page": 3,
+     "quote": "Occupancy: 91.0%"
+    }
+   ]
+  },
+  {
    "title": "Higher exit cap rate assumed",
    "severity": "Low",
    "explanation": "The model exits at 6.00%, above the going-in rate, which lowers the sale price.",

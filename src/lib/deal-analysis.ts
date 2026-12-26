@@ -2,7 +2,9 @@ import { z } from "zod";
 import { serviceFailure, webhook } from "./config";
 import type { ExtractedPdf, ExtractProgress } from "./pdf-text";
 
-export type Evidence = { page: number | null; quote: string };
+/** `quote` is one printed line. `continues` is the rest of its sentence when the PDF wraps it onto the next lines. */
+export type Evidence = { page: number | null; quote: string; continues?: string | undefined };
+export const fullQuote = (e: Evidence) => (e.continues ? `${e.quote} ${e.continues}` : e.quote);
 export type Confidence = "High" | "Medium" | "Low";
 /** Does the OM agree with itself? Worked out in code by the analysis workflow. */
 export type Check = { id: string; label: string; status: "Pass" | "Review" | "Conflict"; detail: string; evidence: Evidence[] };
@@ -34,7 +36,7 @@ export function validatePdf(file: File): string | null {
   return null;
 }
 
-const evidenceSchema = z.object({ page: z.number().nullable(), quote: z.string() });
+const evidenceSchema = z.object({ page: z.number().nullable(), quote: z.string(), continues: z.string().optional() });
 const metricSchema = z.object({ id: z.string(), label: z.string(), value: z.string(), raw: z.union([z.number(), z.string(), z.null()]).optional(), sourceType: z.enum(["Explicit", "Calculated", "Missing"]), status: z.enum(["Verified", "Not Found", "Unpriced"]), period: z.string().optional(), evidence: z.array(evidenceSchema), note: z.string().optional(), confidence: z.enum(["High", "Medium", "Low"]).optional(), confidenceReason: z.string().optional() });
 const checkSchema = z.object({ id: z.string(), label: z.string(), status: z.enum(["Pass", "Review", "Conflict"]), detail: z.string(), evidence: z.array(evidenceSchema) });
 const findingSchema = z.object({ title: z.string(), severity: z.enum(["High", "Medium", "Low"]), explanation: z.string(), evidence: z.array(evidenceSchema) });
@@ -132,7 +134,7 @@ export function getEvidenceRows(report: Report): EvidenceRow[] {
 export const ALL_TYPES = "All types";
 export function filterEvidence(rows: EvidenceRow[], query: string, type: string = ALL_TYPES): EvidenceRow[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return rows.filter(r => (type === ALL_TYPES || r.category === type) && words.every(w => [r.category, r.label, r.value, ...r.evidence.map(e => e.quote)].join(" ").toLowerCase().includes(w)));
+  return rows.filter(r => (type === ALL_TYPES || r.category === type) && words.every(w => [r.category, r.label, r.value, ...r.evidence.map(fullQuote)].join(" ").toLowerCase().includes(w)));
 }
 export function sortRisks(risks: Finding[]): Finding[] {
   const rank = { High: 0, Medium: 1, Low: 2 };

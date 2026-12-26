@@ -372,7 +372,8 @@
    "evidence": [
     {
      "page": 4,
-     "quote": "A single restaurant tenant represents 68% of the retail base rent. Review the guaranty and lease expiry"
+     "quote": "A single restaurant tenant represents 68% of the retail base rent. Review the guaranty and lease expiry",
+     "continues": "before assuming payment certainty."
     }
    ]
   },
@@ -383,7 +384,8 @@
    "evidence": [
     {
      "page": 3,
-     "quote": "Broker underwriting assumes rent growth of 7.0% in Year 1. The projected rent growth has not been"
+     "quote": "Broker underwriting assumes rent growth of 7.0% in Year 1. The projected rent growth has not been",
+     "continues": "earned as trailing rent."
     }
    ]
   },
@@ -394,7 +396,8 @@
    "evidence": [
     {
      "page": 4,
-     "quote": "The capital expenditure plan includes elevator modernization. The seller has not quantified the"
+     "quote": "The capital expenditure plan includes elevator modernization. The seller has not quantified the",
+     "continues": "renovation costs."
     }
    ]
   },
@@ -405,7 +408,8 @@
    "evidence": [
     {
      "page": 4,
-     "quote": "A nearby development with 220 new apartment units is proposed. Its timing and rents are subject to"
+     "quote": "A nearby development with 220 new apartment units is proposed. Its timing and rents are subject to",
+     "continues": "permitting and market conditions."
     }
    ]
   },
@@ -440,7 +444,8 @@
    "evidence": [
     {
      "page": 2,
-     "quote": "Measured parking utilization leaves capacity for additional monthly permits if demand and operating"
+     "quote": "Measured parking utilization leaves capacity for additional monthly permits if demand and operating",
+     "continues": "rules support them."
     }
    ]
   }

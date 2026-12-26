@@ -3,9 +3,10 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs
 import { ChevronLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { fullQuote } from "@/lib/deal-analysis";
 import { findQuote, loadPdfjs, type TextItemLike } from "@/lib/pdf-text";
 
-export type PageTarget = { page: number; quote: string; opener?: HTMLElement };
+export type PageTarget = { page: number; quote: string; continues?: string | undefined; opener?: HTMLElement };
 type Box = { left: number; top: number; width: number; height: number };
 
 /** Shows the cited PDF page with the quoted line highlighted. The PDF stays in the browser. */
@@ -50,7 +51,7 @@ export function PageViewer({ file, target, onClose }: { file: File; target: Page
         const items = (await pdfPage.getTextContent()).items as (TextItemLike & { width: number; height: number })[];
         if (!active) return;
         setHasText(items.some(i => i.str?.trim()));
-        const found = page === target.page ? findQuote(items, target.quote) : [];
+        const found = page === target.page ? findQuote(items, target.quote, target.continues) : [];
         setBoxes(found.map(i => {
           const item = items[i]!;
           const [a, b, c, d, x, y] = pdfjs.Util.transform(viewport.transform, item.transform!) as number[];
@@ -71,7 +72,7 @@ export function PageViewer({ file, target, onClose }: { file: File; target: Page
     <DialogContent onCloseAutoFocus={e => { if (opener.current?.isConnected) { e.preventDefault(); opener.current.focus(); } }} className="grid max-h-[92dvh] max-w-4xl grid-rows-[auto_minmax(0,1fr)] rounded-lg">
       <DialogHeader className="pr-8 text-left">
         <DialogTitle className="text-navy">Page {page}{pageCount >= page ? ` of ${pageCount}` : ""}</DialogTitle>
-        <DialogDescription className="break-words">{target && (page === target.page ? <>“{target.quote}”</> : <>The quote is on page {target.page}.</>)}</DialogDescription>
+        <DialogDescription className="break-words">{target && (page === target.page ? <>“{fullQuote(target)}”</> : <>The quote is on page {target.page}.</>)}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(p => Math.min(p - 1, pageCount || p))}><ChevronLeft/>Previous</Button>
           <Button variant="outline" size="sm" disabled={!pageCount || page >= pageCount} onClick={() => setPage(p => p + 1)}>Next<ChevronRight/></Button>
