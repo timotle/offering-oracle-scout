@@ -1,5 +1,5 @@
 // The n8n instance that runs the analysis. Set VITE_N8N_BASE_URL to use your own (see .env.example).
-const DEFAULT_N8N_BASE_URL = "https://timotle.app.n8n.cloud";
+const DEFAULT_N8N_BASE_URL = "https://timotleuw.app.n8n.cloud";
 const configured = (import.meta.env?.["VITE_N8N_BASE_URL"] as string | undefined)?.trim();
 export const N8N_BASE_URL = (configured || DEFAULT_N8N_BASE_URL).replace(/\/+$/, "");
 export const webhook = (path: string) => `${N8N_BASE_URL}/webhook/${path}`;
