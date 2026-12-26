@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Columns3, ScanSearch, Users } from "lucide-react";
 import { CompareView } from "@/components/CompareView";
 import { PipelineBoard } from "@/components/PipelineBoard";
-import { addToComparison, loadComparison, reportKey, saveComparison } from "@/lib/roadmap";
+import { addToComparison, isSample, loadComparison, reportKey, saveComparison } from "@/lib/roadmap";
 import { DealUploader } from "@/components/DealUploader";
 import { AnalysisLoader } from "@/components/AnalysisLoader";
 import { ResultsDashboard } from "@/components/ResultsDashboard";
@@ -34,24 +34,30 @@ function Index() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<AnalysisProgress | null>(null);
-  // The PDF behind the report on screen, and whether that report is the built-in sample.
-  const [source, setSource] = useState<{ file: File | null; sample: boolean }>({ file: null, sample: false });
+  // The PDF behind the report on screen, when there is one.
+  const [source, setSource] = useState<File | null>(null);
+  // An analysis that finished while another report was open. It waits instead of replacing that report.
+  const [waiting, setWaiting] = useState<{ analyzed: AnalysisResult; file: File } | null>(null);
+  const action = useRef(0);
+  const onScreen = useRef<AnalysisResult | null>(null);
+  const show = (next: AnalysisResult | null, pdf: File | null = null) => { action.current++; onScreen.current = next; setSource(pdf); setResult(next); };
   const [view, setView] = useState<"home" | "compare" | "pipeline">("home");
   const [compare, setCompare] = useState<Report[]>([]);
   useEffect(() => setCompare(loadComparison()), []);
   const updateCompare = (list: Report[]) => { setCompare(list); saveComparison(list); };
-  const reset = () => { setFile(null); setResult(null); setError(null); setView("home"); };
+  const reset = () => { setFile(null); show(null); setError(null); setView("home"); };
 
   const handleAnalyze = async () => {
     if (!file) return;
-    setResult(null);
+    show(null);
+    setWaiting(null);
     setError(null);
     setIsAnalyzing(true);
     setProgress(null);
     try {
       const analyzed = await analyzeDealWithText(file, { onProgress: setProgress });
-      setSource({ file, sample: false });
-      setResult(analyzed);
+      if (onScreen.current) setWaiting({ analyzed, file });
+      else show(analyzed, file);
     } catch (err) {
       setError(
         err instanceof Error
@@ -65,11 +71,13 @@ function Index() {
 
   const openSample = async () => {
     setError(null);
+    const started = ++action.current;
     try {
       const [{ default: raw }, response] = await Promise.all([import("@/data/sample-report.json"), fetch("/samples/harbor-point.pdf").catch(() => null)]);
       const pdf = response?.ok ? new File([await response.blob()], "harbor-point.pdf", { type: "application/pdf" }) : null;
-      setSource({ file: pdf, sample: true });
-      setResult({ report: parseReport(raw), pages: null, ocrPages: [] });
+      // Something else was opened or started while the sample was loading.
+      if (started !== action.current) return;
+      show({ report: parseReport(raw), pages: null, ocrPages: [] }, pdf);
       setView("home");
     } catch { setError("The sample report couldn’t be opened. Please try again."); }
   };
@@ -87,9 +95,10 @@ function Index() {
         </div>
       </header>
       <div className={result || view !== "home" ? "gallery-workspace" : "gallery-upload-workspace"}>
-        {view === "compare" ? <CompareView reports={compare} onBack={() => setView("home")} onClear={() => updateCompare([])} onRemove={r => updateCompare(compare.filter(x => reportKey(x) !== reportKey(r)))} onOpen={r => { setSource({ file: null, sample: false }); setResult({ report: r, pages: null, ocrPages: [] }); setView("home"); }} />
+        {waiting && <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-4 py-3 text-sm"><span>{waiting.analyzed.report.property.name} is ready.</span><Button variant="outline" size="sm" onClick={() => { show(waiting.analyzed, waiting.file); setWaiting(null); setView("home"); }}>Open report</Button></div>}
+        {view === "compare" ? <CompareView reports={compare} onBack={() => setView("home")} onClear={() => updateCompare([])} onRemove={r => updateCompare(compare.filter(x => reportKey(x) !== reportKey(r)))} onOpen={r => { show({ report: r, pages: null, ocrPages: [] }); setView("home"); }} />
         : view === "pipeline" ? <PipelineBoard onBack={() => setView("home")} />
-        : result ? <ResultsDashboard report={result.report} file={source.file} sample={source.sample} pages={result.pages} ocrPages={result.ocrPages} onReset={reset} onCompare={r => { updateCompare(addToComparison(compare, r)); setView("compare"); }} onOpenPipeline={source.sample ? undefined : () => setView("pipeline")} /> : <>
+        : result ? <ResultsDashboard key={reportKey(result.report)} report={result.report} file={source} sample={isSample(result.report)} pages={result.pages} ocrPages={result.ocrPages} onReset={reset} onCompare={r => { updateCompare(addToComparison(compare, r)); setView("compare"); }} onOpenPipeline={isSample(result.report) ? undefined : () => setView("pipeline")} /> : <>
         <header className="text-center">
           <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">AI Deal Screening</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground">

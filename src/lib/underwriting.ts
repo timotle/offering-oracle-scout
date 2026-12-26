@@ -7,7 +7,7 @@ export type Assumptions = {
   closingCosts: number; sellingCosts: number; ltv: number; rate: number; amortYears: number; reserves: number;
 };
 export type AssumptionKey = keyof Assumptions;
-export type Origin = { from: "OM"; page: number | null } | { from: "Default" } | { from: "You" };
+export type Origin = { from: "OM"; page: number | null; proForma?: true } | { from: "Default"; rule?: string } | { from: "You" };
 
 /** Label, unit, allowed range. Percentages are entered as 6.5, not 0.065. */
 export const FIELDS: Record<AssumptionKey, { label: string; unit: "$" | "%" | "years"; min: number; max: number; hint?: string }> = {
@@ -29,11 +29,17 @@ const verified = (report: Report, id: string) => {
   const m = report.coreMetrics.find(x => x.id === id && x.status === "Verified");
   return m && typeof m.raw === "number" ? { value: m.raw, page: m.evidence[0]?.page ?? null } : null;
 };
-/** "$18,000,000" -> 18000000. Facts carry only their printed text. */
+/** "$18,000,000" or "$18 million" -> 18000000. Facts carry only their printed text. */
+const amount = (text: string) => {
+  const m = /^\$?\s*([\d,]+(?:\.\d+)?)\s*(million|mm|m|thousand|k)?\s*%?$/i.exec(text.trim());
+  if (!m) return NaN;
+  const unit = m[2]?.toLowerCase();
+  return Number(m[1]!.replace(/,/g, "")) * (!unit ? 1 : unit.startsWith("m") ? 1e6 : 1e3);
+};
 const fact = (report: Report, id: string) => {
   const f = report.otherFacts.find(x => x.id === id && x.status === "Verified");
-  const n = f ? Number(f.value.replace(/[$,%\s]/g, "")) : NaN;
-  return f && f.value.trim() && Number.isFinite(n) ? { value: n, page: f.evidence[0]?.page ?? null } : null;
+  const n = f ? amount(f.value) : NaN;
+  return f && Number.isFinite(n) ? { value: n, page: f.evidence[0]?.page ?? null } : null;
 };
 export const proFormaNoi = (report: Report) => fact(report, "projectedNoi") ?? fact(report, "proFormaNoi");
 
@@ -45,9 +51,9 @@ export function startingAssumptions(report: Report): { values: Partial<Assumptio
   const price = fact(report, "askingPrice"), noi = verified(report, "noi"), units = fact(report, "units");
   if (price && price.value > 0) { values.price = price.value; origins.price = { from: "OM", page: price.page }; }
   if (noi && noi.value > 0) { values.noi = noi.value; origins.noi = { from: "OM", page: noi.page }; }
-  if (units && units.value > 0) values.reserves = Math.round(units.value * 250);
+  if (units && units.value > 0) { values.reserves = Math.round(units.value * 250); origins.reserves = { from: "Default", rule: "$250 a unit" }; }
   // Exit half a point above the going-in cap rate, the usual cautious convention.
-  if (values.price && values.noi) values.exitCap = Math.min(20, Math.max(1, Math.round((values.noi / values.price * 100 + 0.5) * 4) / 4));
+  if (values.price && values.noi) { values.exitCap = Math.min(20, Math.max(1, Math.round((values.noi / values.price * 100 + 0.5) * 4) / 4)); origins.exitCap = { from: "Default", rule: "0.5 points above today’s cap rate" }; }
   return { values, origins };
 }
 
@@ -118,21 +124,26 @@ export function underwrite(a: Assumptions): Result {
   };
 }
 
-/** The highest price that still reaches a levered IRR target, holding every other assumption. */
+/**
+ * The highest price, in whole dollars, that still reaches a levered IRR target with every other assumption held.
+ * At a fixed return the value of the deal is a straight line in the price, so this is solved directly, not by trial.
+ * Null when no positive price reaches it, or when the cash flows at that price have no single IRR.
+ */
 export function priceForIrr(a: Omit<Assumptions, "price">, target: number): number | null {
-  const at = (price: number) => irr(underwrite({ ...a, price }).levered);
-  let lo = a.noi / 0.5, hi = a.noi / 0.005;
-  const best = at(lo);
-  if (best !== null && best < target) return null;
-  // The IRR falls as the price rises; a series with no IRR at a high price counts as below target.
-  for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2, r = at(mid); if (r !== null && r >= target) lo = mid; else hi = mid; }
-  const found = at(lo);
-  return found !== null && Math.abs(found - target) < 0.01 ? lo : null;
+  const one = underwrite({ ...a, price: 1 }), today = (v: number, year: number) => v / Math.pow(1 + target / 100, year);
+  // Income side, which does not depend on the price.
+  const income = one.years.reduce((sum, y) => sum + today(y.noi - y.reserves, y.year), 0) + today(one.exit.price - one.exit.sellingCosts, a.holdYears);
+  // Cost of each $1 of price: equity now, then loan payments and the payoff.
+  const cost = one.equity + one.years.reduce((sum, y) => sum + today(y.debtService, y.year), 0) + today(one.exit.loanPayoff, a.holdYears);
+  const price = Math.floor(income / cost);
+  if (!(price >= 1)) return null;
+  const check = irr(underwrite({ ...a, price }).levered);
+  return check !== null && Math.abs(check - target) < 0.01 ? price : null;
 }
 /** The highest price whose loan is still covered at the target DSCR in year 1. */
 export function priceForDscr(a: Omit<Assumptions, "price">, target: number): number | null {
   const perDollar = a.ltv / 100 * loanConstant(a.rate, a.amortYears);
-  return perDollar > 0 ? a.noi / (target * perDollar) : null;
+  return perDollar > 0 ? Math.floor(a.noi / (target * perDollar)) : null;
 }
 
 export const SCENARIOS = [
@@ -155,7 +166,7 @@ export function dscrGrid(a: Assumptions): Grid {
   return { title: "Year 1 DSCR", rowLabel: "Interest rate", colLabel: "Loan to value", rows, cols, cells: rows.map(rate => cols.map(ltv => underwrite({ ...a, rate, ltv }).dscr)), baseRow: rows.indexOf(a.rate), baseCol: cols.indexOf(a.ltv) };
 }
 
-const describe = (o: Origin | undefined) => (!o ? "" : o.from === "OM" ? `From the OM${o.page === null ? "" : `, page ${o.page}`}` : o.from === "You" ? "Entered by you" : "Default assumption");
+const describe = (o: Origin | undefined) => (!o ? "" : o.from === "OM" ? `From the OM${o.proForma ? "’s pro forma" : ""}${o.page === null ? "" : `, page ${o.page}`}` : o.from === "You" ? "Entered by you" : o.rule ? `Default: ${o.rule}` : "Default assumption");
 export function modelRows(name: string, a: Assumptions, origins: Partial<Record<AssumptionKey, Origin>>): Cell[][] {
   const r = underwrite(a), round = (n: number | null, d = 2) => (n === null ? "n/a" : Math.round(n * 10 ** d) / 10 ** d);
   return [
@@ -167,5 +178,5 @@ export function modelRows(name: string, a: Assumptions, origins: Partial<Record<
     ...r.years.map((y, i): Cell[] => [y.year, round(y.noi, 0), round(-y.reserves, 0), round(-y.debtService, 0), round(y.cashFlow, 0), i === r.years.length - 1 ? round(r.exit.net, 0) : null, round(r.levered[i + 1]!, 0)]),
   ];
 }
-export const underwritingKey = (report: Report) => `dealscreen.underwriting.v1|${report.meta.fileName}|${report.property.name}`.toLowerCase();
+export const underwritingKey = (report: Report) => `dealscreen.underwriting.v1|${report.meta.fileName}|${report.property.name}|${report.property.askingPrice}|${report.meta.pageCount}`.toLowerCase();
 export { describe as describeOrigin };

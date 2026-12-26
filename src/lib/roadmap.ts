@@ -80,13 +80,16 @@ export function bestByMetric(reports: Report[]): Record<string, number | null> {
   return out;
 }
 
+/** The built-in fictional report. A real analysis carries the name of the AI model that read it. */
+export const isSample = (r: Report) => r.meta.model === "saved extraction";
+
 export const COMPARE_METRICS: [string, string][] = [["noi", "NOI (trailing)"], ["capRate", "Cap rate"], ["irr", "IRR"], ["dscr", "DSCR"], ["occupancy", "Occupancy"], ["pricePerUnit", "Price per unit"]];
 /** One row per metric and one column per deal. Verified numbers stay numbers, so formulas work in Excel. */
 export function comparisonRows(reports: Report[]): Cell[][] {
   const units: Record<string, string> = { noi: "$", capRate: "%", irr: "%", dscr: "x", occupancy: "%", pricePerUnit: "$" };
   const metric = (r: Report, id: string) => r.coreMetrics.find(m => m.id === id);
   return [
-    ["", "Unit", ...reports.map(r => r.property.name)],
+    ["", "Unit", ...reports.map(r => `${r.property.name}${isSample(r) ? " (fictional sample)" : ""}`)],
     ["Recommendation", "", ...reports.map(r => r.recommendation)],
     ...COMPARE_METRICS.flatMap(([id, label]): Cell[][] => [
       [label, units[id], ...reports.map(r => { const m = metric(r, id); return m?.status === "Verified" && typeof m.raw === "number" ? Math.round(m.raw * 100) / 100 : m?.value ?? ""; })],

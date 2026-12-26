@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { PDF, analyze, mockN8n, openApp, openTab } from "./mock-n8n";
+import stonegate from "../data/stonegate-report.json" with { type: "json" };
+import { PDF, analyze, mockN8n, nav, openApp, openTab } from "./mock-n8n";
 
 test.beforeEach(async ({ page }) => {
   await mockN8n(page);
@@ -43,6 +44,7 @@ test("a quote opens the real PDF page with the line highlighted", async ({ page 
   await expect(marks).toHaveCount(3);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Show in PDF" })).toBeFocused();
 });
 
 test("underwriting starts from OM values, reacts to changes and keeps them", async ({ page }) => {
@@ -95,4 +97,69 @@ test("the new screens fit a phone", async ({ page }) => {
     await openTab(page, tab);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
+});
+
+test("the sample stays labelled as fictional in the comparison", async ({ page }) => {
+  await page.getByRole("button", { name: "See a sample report" }).click();
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await expect(page.getByText("Fictional sample")).toBeVisible();
+  await page.getByRole("button", { name: "Harbor Point Residences", exact: true }).click();
+  await expect(page.getByText("This is a fictional sample")).toBeVisible();
+  await expect(page.getByRole("button", { name: /pipeline/i }).filter({ hasNotText: "Team pipeline" })).toHaveCount(0);
+});
+
+test("a slow sample does not replace an analysis started after it", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/samples/harbor-point.pdf", async route => { await held; await route.continue(); });
+  await page.getByRole("button", { name: "See a sample report" }).click();
+  await analyze(page, PDF.stonegate);
+  const loaded = page.waitForResponse("**/samples/harbor-point.pdf");
+  release();
+  await (await loaded).finished();
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("heading", { name: "Stonegate Commons" })).toBeVisible();
+});
+
+test("a finished analysis waits while another report is open", async ({ page }) => {
+  await analyze(page, PDF.cedar);
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await nav(page, "Analyze");
+  await page.getByRole("button", { name: "Analyze another deal" }).click();
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/webhook/dealscreen-analyze", async route => {
+    if (route.request().method() === "POST") await held;
+    await route.fulfill({ json: stonegate, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+  });
+  await page.setInputFiles("input[type=file]", PDF.stonegate);
+  await page.getByRole("button", { name: /Analyze Deal/i }).click();
+  await nav(page, "Compare deals");
+  await page.getByRole("button", { name: "Cedar Junction", exact: true }).click();
+  await openTab(page, "Risks");
+  release();
+  await expect(page.getByText("Stonegate Commons is ready.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cedar Junction" })).toBeVisible();
+  await page.getByRole("button", { name: "Open report" }).click();
+  await expect(page.getByRole("heading", { name: "Stonegate Commons" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("assumptions survive blocked storage, and odd inputs never show NaN", async ({ page }) => {
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error("blocked"); }; });
+  await analyze(page, PDF.stonegate);
+  await openTab(page, "Underwriting");
+  await page.getByLabel(/^Loan to value/).fill("75");
+  await page.getByLabel(/^Highest price for a levered IRR/).fill("abc");
+  await expect(page.getByText("Enter a target return above to shade")).toBeVisible();
+  await expect(page.getByText(/NaN/)).toHaveCount(0);
+  await openTab(page, "Overview");
+  await openTab(page, "Underwriting");
+  await expect(page.getByLabel(/^Loan to value/)).toHaveValue("75");
+  await expect(page.getByLabel(/^Highest price for a levered IRR/)).toHaveValue("abc");
+  await page.getByLabel(/^Interest rate/).fill("0");
+  await page.getByLabel(/^Amortization/).fill("0");
+  await expect(page.getByRole("row", { name: /^Year 1 DSCR/ }).getByRole("cell").nth(1)).toHaveText("No payments");
+  await page.getByRole("button", { name: /Use the OM’s pro forma/ }).click();
+  await expect(page.locator("#uw-noi-note")).toHaveText("From the OM’s pro forma, page 2");
 });

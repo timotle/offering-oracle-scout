@@ -3,7 +3,7 @@ import cedar from "../data/cedar-report.json";
 import stonegate from "../data/stonegate-report.json";
 import harbor from "../../src/data/sample-report.json";
 import { parseReport } from "../../src/lib/deal-analysis";
-import { SCENARIOS, applyScenario, dscrGrid, irr, irrGrid, isComplete, loanBalance, loanConstant, modelRows, priceForDscr, priceForIrr, problemWith, proFormaNoi, startingAssumptions, underwrite, type Assumptions } from "../../src/lib/underwriting";
+import { SCENARIOS, applyScenario, dscrGrid, irr, irrGrid, isComplete, loanBalance, loanConstant, modelRows, priceForDscr, priceForIrr, problemWith, proFormaNoi, startingAssumptions, underwrite, underwritingKey, type Assumptions } from "../../src/lib/underwriting";
 
 const base: Assumptions = { price: 10_000_000, noi: 600_000, noiGrowth: 3, holdYears: 5, exitCap: 6, closingCosts: 1, sellingCosts: 2, ltv: 60, rate: 6, amortYears: 30, reserves: 0 };
 
@@ -57,7 +57,9 @@ test("the solved prices reach their targets", () => {
   expect(underwrite({ ...base, price: p }).leveredIrr!).toBeCloseTo(12, 2);
   expect(underwrite({ ...base, price: p * 1.01 }).leveredIrr!).toBeLessThan(12);
   const d = priceForDscr(rest, 1.25)!;
-  expect(underwrite({ ...base, price: d }).dscr!).toBeCloseTo(1.25, 8);
+  expect(underwrite({ ...base, price: d }).dscr!).toBeCloseTo(1.25, 6);
+  expect(underwrite({ ...base, price: d }).dscr!).toBeGreaterThanOrEqual(1.25);
+  expect(underwrite({ ...base, price: p }).leveredIrr!).toBeGreaterThanOrEqual(12);
   expect(priceForDscr({ ...rest, ltv: 0 }, 1.25)).toBeNull();
 });
 test("sensitivity grids agree with the model at the marked cell and move the right way", () => {
@@ -76,7 +78,7 @@ test("starting values come from the OM with their page, and unknown ones stay em
   expect(s.values.noi).toBe(1_170_000);
   expect(s.values.exitCap).toBe(7);
   expect(s.values.reserves).toBe(96 * 250);
-  expect(s.origins.reserves).toEqual({ from: "Default" });
+  expect(s.origins.reserves).toEqual({ from: "Default", rule: "$250 a unit" });
   const c = startingAssumptions(parseReport(cedar));
   expect(c.values.price).toBeUndefined();
   expect(c.origins.price).toBeUndefined();
@@ -95,4 +97,19 @@ test("the download lists every assumption with its source", () => {
   expect(rows.find(r => r[0] === "Purchase price")).toEqual(["Purchase price", 10_000_000, "$", "From the OM, page 1"]);
   expect(rows.find(r => r[0] === "Loan to value")?.[3]).toBe("Entered by you");
   expect(rows.filter(r => typeof r[0] === "number")).toHaveLength(6);
+});
+test("a price is found even when cheaper prices have no single IRR", () => {
+  // Found in review: falling income and heavy debt service, where trial and error stopped too early.
+  const deal = { noi: 1_000_000, noiGrowth: -1, holdYears: 7, exitCap: 6, closingCosts: 1, sellingCosts: 2, ltv: 80, rate: 7, amortYears: 20, reserves: 0 };
+  const p = priceForIrr(deal, 12)!;
+  expect(p).toBeCloseTo(13_550_675, -2);
+  expect(underwrite({ ...deal, price: p }).leveredIrr!).toBeCloseTo(12, 3);
+  expect(priceForIrr({ ...deal, reserves: 5_000_000 }, 12)).toBeNull();
+});
+test("facts written in millions are read, and unrelated deals do not share saved assumptions", () => {
+  const r = parseReport(stonegate);
+  const priced = (value: string) => ({ ...r, property: { ...r.property, askingPrice: value }, otherFacts: r.otherFacts.map(f => (f.id === "askingPrice" ? { ...f, value } : f)) });
+  expect(startingAssumptions(priced("$42.5 million")).values.price).toBe(42_500_000);
+  expect(startingAssumptions(priced("Call for offers")).values.price).toBeUndefined();
+  expect(underwritingKey(priced("$42.5 million"))).not.toBe(underwritingKey(r));
 });
