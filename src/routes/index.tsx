@@ -7,7 +7,7 @@ import { addToComparison, loadComparison, reportKey, saveComparison } from "@/li
 import { DealUploader } from "@/components/DealUploader";
 import { AnalysisLoader } from "@/components/AnalysisLoader";
 import { ResultsDashboard } from "@/components/ResultsDashboard";
-import { analyzeDealWithText, type AnalysisProgress, type AnalysisResult, type Report } from "@/lib/deal-analysis";
+import { analyzeDealWithText, parseReport, type AnalysisProgress, type AnalysisResult, type Report } from "@/lib/deal-analysis";
 import { Button } from "@/components/ui/button";
 
 const title = "DealScreen AI — Instant CRE Deal Screening";
@@ -34,6 +34,8 @@ function Index() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<AnalysisProgress | null>(null);
+  // The PDF behind the report on screen, and whether that report is the built-in sample.
+  const [source, setSource] = useState<{ file: File | null; sample: boolean }>({ file: null, sample: false });
   const [view, setView] = useState<"home" | "compare" | "pipeline">("home");
   const [compare, setCompare] = useState<Report[]>([]);
   useEffect(() => setCompare(loadComparison()), []);
@@ -47,7 +49,9 @@ function Index() {
     setIsAnalyzing(true);
     setProgress(null);
     try {
-      setResult(await analyzeDealWithText(file, { onProgress: setProgress }));
+      const analyzed = await analyzeDealWithText(file, { onProgress: setProgress });
+      setSource({ file, sample: false });
+      setResult(analyzed);
     } catch (err) {
       setError(
         err instanceof Error
@@ -57,6 +61,17 @@ function Index() {
     } finally {
       setIsAnalyzing(false);
     }
+  };
+
+  const openSample = async () => {
+    setError(null);
+    try {
+      const [{ default: raw }, response] = await Promise.all([import("@/data/sample-report.json"), fetch("/samples/harbor-point.pdf").catch(() => null)]);
+      const pdf = response?.ok ? new File([await response.blob()], "harbor-point.pdf", { type: "application/pdf" }) : null;
+      setSource({ file: pdf, sample: true });
+      setResult({ report: parseReport(raw), pages: null, ocrPages: [] });
+      setView("home");
+    } catch { setError("The sample report couldn’t be opened. Please try again."); }
   };
 
   return (
@@ -72,9 +87,9 @@ function Index() {
         </div>
       </header>
       <div className={result || view !== "home" ? "gallery-workspace" : "gallery-upload-workspace"}>
-        {view === "compare" ? <CompareView reports={compare} onBack={() => setView("home")} onClear={() => updateCompare([])} onRemove={r => updateCompare(compare.filter(x => reportKey(x) !== reportKey(r)))} onOpen={r => { setResult({ report: r, pages: null, ocrPages: [] }); setView("home"); }} />
+        {view === "compare" ? <CompareView reports={compare} onBack={() => setView("home")} onClear={() => updateCompare([])} onRemove={r => updateCompare(compare.filter(x => reportKey(x) !== reportKey(r)))} onOpen={r => { setSource({ file: null, sample: false }); setResult({ report: r, pages: null, ocrPages: [] }); setView("home"); }} />
         : view === "pipeline" ? <PipelineBoard onBack={() => setView("home")} />
-        : result ? <ResultsDashboard report={result.report} pages={result.pages} ocrPages={result.ocrPages} onReset={reset} onCompare={r => { updateCompare(addToComparison(compare, r)); setView("compare"); }} onOpenPipeline={() => setView("pipeline")} /> : <>
+        : result ? <ResultsDashboard report={result.report} file={source.file} sample={source.sample} pages={result.pages} ocrPages={result.ocrPages} onReset={reset} onCompare={r => { updateCompare(addToComparison(compare, r)); setView("compare"); }} onOpenPipeline={source.sample ? undefined : () => setView("pipeline")} /> : <>
         <header className="text-center">
           <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">AI Deal Screening</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground">
@@ -90,6 +105,8 @@ function Index() {
             isAnalyzing={isAnalyzing}
           />
         </div>
+
+        {!isAnalyzing && <p className="mt-5 text-center text-sm text-muted-foreground">No memorandum to hand? <button type="button" className="text-brand-blue underline underline-offset-4" onClick={() => void openSample()}>See a sample report</button></p>}
 
         {isAnalyzing ? <div className="mt-8"><AnalysisLoader progress={progress} /></div> : null}
         {error && !isAnalyzing ? (

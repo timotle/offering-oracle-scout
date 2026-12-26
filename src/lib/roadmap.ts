@@ -1,8 +1,10 @@
 import { z } from "zod";
-import type { Report } from "./deal-analysis";
+import { serviceFailure, webhook } from "./config";
+import type { Cell } from "./csv";
+import { isReport, type Report } from "./deal-analysis";
 
 // ---------- Chat with the OM ----------
-export const CHAT_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-chat";
+export const CHAT_URL = webhook("dealscreen-chat");
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type ChatAnswer = {
   ok: true; question: string; answer: string;
@@ -23,9 +25,9 @@ async function postJson(url: string, body: unknown, timeoutMs: number, what: str
     try { response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: controller.signal }); }
     catch { throw new Error(controller.signal.aborted ? `The ${what} took too long. Please try again.` : `We couldn’t reach the ${what} service. Check your connection and try again.`); }
     let raw: unknown;
-    try { raw = await response.json(); } catch { throw new Error(`The ${what} service returned a response we couldn’t read.`); }
+    try { raw = await response.json(); } catch { throw new Error(response.ok ? `The ${what} service returned a response we couldn’t read.` : serviceFailure(response.status, what)); }
     if (!response.ok || (raw && typeof raw === "object" && "ok" in raw && raw.ok === false)) {
-      throw new Error(raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string" ? raw.error : `The ${what} service couldn’t complete this request.`);
+      throw new Error(raw && typeof raw === "object" && "error" in raw && typeof raw.error === "string" ? raw.error : serviceFailure(response.status, what));
     }
     return raw;
   } finally { clearTimeout(timer); }
@@ -47,10 +49,11 @@ export type StoredLike = Pick<Storage, "getItem" | "setItem">;
 const browserStorage = (): StoredLike | null => (typeof localStorage === "undefined" ? null : localStorage);
 
 export function loadComparison(storage: StoredLike | null = browserStorage()): Report[] {
-  try { const v = JSON.parse(storage?.getItem(COMPARE_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  try { const v = JSON.parse(storage?.getItem(COMPARE_KEY) ?? "[]"); return Array.isArray(v) ? v.filter(isReport) : []; } catch { return []; }
 }
-export function saveComparison(reports: Report[], storage: StoredLike | null = browserStorage()) {
-  storage?.setItem(COMPARE_KEY, JSON.stringify(reports.slice(0, MAX_COMPARE)));
+/** False when the browser refuses to store it (private window or full storage); the list still works until the page closes. */
+export function saveComparison(reports: Report[], storage: StoredLike | null = browserStorage()): boolean {
+  try { storage?.setItem(COMPARE_KEY, JSON.stringify(reports.slice(0, MAX_COMPARE))); return storage !== null; } catch { return false; }
 }
 export const reportKey = (r: Report) => `${r.meta.fileName}|${r.meta.processedAt}`;
 /** Same deal = same file and property name, even if analyzed again. */
@@ -77,8 +80,27 @@ export function bestByMetric(reports: Report[]): Record<string, number | null> {
   return out;
 }
 
+export const COMPARE_METRICS: [string, string][] = [["noi", "NOI (trailing)"], ["capRate", "Cap rate"], ["irr", "IRR"], ["dscr", "DSCR"], ["occupancy", "Occupancy"], ["pricePerUnit", "Price per unit"]];
+/** One row per metric and one column per deal. Verified numbers stay numbers, so formulas work in Excel. */
+export function comparisonRows(reports: Report[]): Cell[][] {
+  const units: Record<string, string> = { noi: "$", capRate: "%", irr: "%", dscr: "x", occupancy: "%", pricePerUnit: "$" };
+  const metric = (r: Report, id: string) => r.coreMetrics.find(m => m.id === id);
+  return [
+    ["", "Unit", ...reports.map(r => r.property.name)],
+    ["Recommendation", "", ...reports.map(r => r.recommendation)],
+    ...COMPARE_METRICS.flatMap(([id, label]): Cell[][] => [
+      [label, units[id], ...reports.map(r => { const m = metric(r, id); return m?.status === "Verified" && typeof m.raw === "number" ? Math.round(m.raw * 100) / 100 : m?.value ?? ""; })],
+      [`${label}: source`, "", ...reports.map(r => { const m = metric(r, id); if (!m) return ""; const pages = [...new Set(m.evidence.flatMap(e => (e.page === null ? [] : [e.page])))]; return `${m.sourceType}${pages.length ? `, p. ${pages.join(", ")}` : ""}`; })],
+    ]),
+    ...([["Location", "location"], ["Asset type", "assetType"], ["Units", "units"], ["Year built", "yearBuilt"], ["Asking price", "askingPrice"]] as const).map(([label, key]): Cell[] => [label, "", ...reports.map(r => r.property[key])]),
+    ["High risks", "", ...reports.map(r => r.risks.filter(x => x.severity === "High").length)],
+    ["Conflicts in the OM", "", ...reports.map(r => (r.checks ? r.checks.filter(c => c.status === "Conflict").length : "Not checked"))],
+    ["File", "", ...reports.map(r => r.meta.fileName)],
+  ];
+}
+
 // ---------- Team pipeline ----------
-export const PIPELINE_URL = "https://timotle.app.n8n.cloud/webhook/dealscreen-pipeline";
+export const PIPELINE_URL = webhook("dealscreen-pipeline");
 export const TEAM_KEY = "dealscreen.team.v1";
 export type PipelineDeal = {
   id: string; savedAt: string; updatedAt: string; savedBy: string; stage: string; fileName: string;

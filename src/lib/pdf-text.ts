@@ -8,20 +8,43 @@ export type ExtractedPdf = { pages: string[]; pageCount: number; ocrPages: numbe
 export const MIN_PAGE_CHARS = 25;      // a page with less text than this is treated as an image
 export const MAX_OCR_PAGES = 40;       // OCR is slow (a few seconds per page); cap it
 
+export type TextLine = { text: string; items: number[] };
 /** Joins pdf.js text items into lines: a new line starts at an end-of-line marker or when the baseline moves. */
-export function itemsToText(items: TextItemLike[]): string {
-  const lines: string[] = [];
+export function itemsToLines(items: TextItemLike[]): TextLine[] {
+  const lines: TextLine[] = [];
   let current = "";
+  let used: number[] = [];
   let lastY: number | null = null;
-  for (const item of items) {
+  const flush = () => { if (current.trim()) lines.push({ text: current.trim().replace(/\s+/g, " "), items: used }); current = ""; used = []; };
+  items.forEach((item, index) => {
     const y = item.transform?.[5] ?? null;
-    if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && current.trim()) { lines.push(current.trim()); current = ""; }
-    if (item.str) current += (current && !current.endsWith(" ") && !item.str.startsWith(" ") ? " " : "") + item.str;
+    if (lastY !== null && y !== null && Math.abs(y - lastY) > 2 && current.trim()) flush();
+    if (item.str) { current += (current && !current.endsWith(" ") && !item.str.startsWith(" ") ? " " : "") + item.str; if (item.str.trim()) used.push(index); }
     if (y !== null) lastY = y;
-    if (item.hasEOL && current.trim()) { lines.push(current.trim()); current = ""; }
-  }
-  if (current.trim()) lines.push(current.trim());
-  return lines.map(l => l.replace(/\s+/g, " ")).join("\n");
+    if (item.hasEOL && current.trim()) flush();
+  });
+  flush();
+  return lines;
+}
+export const itemsToText = (items: TextItemLike[]): string => itemsToLines(items).map(l => l.text).join("\n");
+
+/** The text items that print a quote. Quotes are whole lines of the same text, so this is a lookup, not a guess. */
+export function findQuote(items: TextItemLike[], quote: string): number[] {
+  const plain = (s: string) => s.replace(/\s+/g, " ").trim();
+  const wanted = plain(quote);
+  if (!wanted) return [];
+  const lines = itemsToLines(items);
+  // Very long lines are cut at 500 characters by the workflow, and n8n may join a table row differently.
+  const squeezed = (s: string) => s.replace(/\s/g, "");
+  const hit = lines.find(l => l.text === wanted) ?? lines.find(l => l.text.startsWith(wanted)) ?? lines.find(l => squeezed(l.text) === squeezed(wanted)) ?? (wanted.length >= 12 ? lines.find(l => l.text.includes(wanted)) : undefined);
+  return hit?.items ?? [];
+}
+
+/** pdf.js with its worker set up. */
+export async function loadPdfjs() {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  return pdfjs;
 }
 
 export function pagesNeedingOcr(pages: string[]): number[] {
@@ -29,9 +52,7 @@ export function pagesNeedingOcr(pages: string[]): number[] {
 }
 
 export async function extractPdfText(file: File, onProgress?: (p: ExtractProgress) => void): Promise<ExtractedPdf> {
-  const pdfjs = await import("pdfjs-dist");
-  const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  const pdfjs = await loadPdfjs();
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const doc = await task.promise;
   try {

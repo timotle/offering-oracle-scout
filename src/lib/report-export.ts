@@ -53,6 +53,7 @@ export async function buildPdfReport(report: Report): Promise<Blob> {
   text(report.recommendationRationale);
   table(["Core metric", "Value", "Source", "Period", "Page"], report.coreMetrics.map(m => [m.label, m.value, m.sourceType, m.period ?? "—", m.evidence.map(e => e.page === null ? "—" : String(e.page)).join(", ") || "—"]));
   report.coreMetrics.filter(m => m.note).forEach(m => text(`${m.label}: ${m.note}`));
+  if (report.checks?.length) { heading("Cross-checks"); report.checks.forEach(c => text(`${c.status}: ${c.label}. ${c.detail}`)); }
   doc.addPage(); y = 22;
   heading("Executive summary"); text(report.executiveSummary);
   heading("Investment thesis"); text(report.investmentThesis);
@@ -70,6 +71,7 @@ export async function buildPdfReport(report: Report): Promise<Blob> {
   table(["Metric / finding", "Value", "Page", "Evidence quote"], getEvidenceRows(report).flatMap(r => (r.evidence.length ? r.evidence : [{ page: null, quote: "No evidence returned" }]).map(e => [r.label, r.value, e.page === null ? "—" : String(e.page), e.quote])));
   heading("Verification"); text(`Accepted fields: ${report.validation.acceptedFields} | Rejected fields: ${report.validation.rejectedFields}`);
   if (report.validation.textTruncated) text("Document text was truncated during analysis.");
+  report.validation.narrative?.unsupported.forEach(u => text(`Number in the text not found in the OM | ${u.section}: ${u.text}`));
   report.validation.rejected.forEach(r => text(`${r.field} | ${JSON.stringify(r.value)} | Line ${r.line}: ${r.reason}`));
   text(REPORT_NOTE);
   const count = doc.getNumberOfPages();

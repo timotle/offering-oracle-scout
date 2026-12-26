@@ -77,7 +77,7 @@ test("browser-extracted text is sent as JSON pages instead of the file", async (
     return Response.json(sampleReport);
   }) as typeof fetch;
   const result = await analyzeDealWithText(pdf(), { extract: async () => ({ pages, pageCount: 2, ocrPages: [2] }) });
-  expect(sent).toEqual({ fileName: "offering.pdf", sizeBytes: 8, pages });
+  expect(sent).toEqual({ fileName: "offering.pdf", sizeBytes: 8, pages, ocrPages: [2] });
   expect(result.pages).toEqual(pages);
   expect(result.ocrPages).toEqual([2]);
   expect(result.report.property.name).toBe("Stonegate Commons");

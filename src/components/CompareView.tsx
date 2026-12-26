@@ -1,7 +1,9 @@
-import { ArrowLeft, Trash2, Trophy } from "lucide-react";
+import { ArrowLeft, Download, Trash2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Report } from "@/lib/deal-analysis";
-import { bestByMetric, reportKey } from "@/lib/roadmap";
+import { csvBlob } from "@/lib/csv";
+import { downloadBlob } from "@/lib/report-export";
+import { bestByMetric, comparisonRows, reportKey } from "@/lib/roadmap";
 import { cn } from "@/lib/utils";
 
 const recStyle = { Buy: "text-success", Consider: "text-foreground", Pass: "text-destructive" };
@@ -15,7 +17,7 @@ export function CompareView({ reports, onRemove, onClear, onBack, onOpen }: { re
   return <section aria-label="Compare deals" className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
       <h1 className="text-2xl font-semibold text-navy">Compare deals</h1>
-      <div className="flex gap-2"><Button variant="ghost" onClick={onBack}><ArrowLeft/>Back</Button>{reports.length > 0 && <Button variant="outline" onClick={onClear}>Clear all</Button>}</div>
+      <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={onBack}><ArrowLeft/>Back</Button>{reports.length > 0 && <Button variant="outline" onClick={() => downloadBlob(csvBlob(comparisonRows(reports)), "dealscreen-comparison.csv")}><Download/>Download for Excel (CSV)</Button>}{reports.length > 0 && <Button variant="outline" onClick={onClear}>Clear all</Button>}</div>
     </div>
     {reports.length === 0 ? <p className="mt-8 text-sm text-muted-foreground">No deals yet. Analyze an OM and click “Add to comparison”.</p> : <>
       <p className="mt-4 text-sm text-muted-foreground"><Trophy className="mr-1 inline size-4 text-brand-blue"/>marks the best verified value in each row (lowest price per unit). Saved in this browser only, up to 6 deals.</p>

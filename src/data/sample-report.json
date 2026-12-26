@@ -1,0 +1,533 @@
+{
+ "ok": true,
+ "schemaVersion": "dealscreen-ai.v3",
+ "property": {
+  "name": "Harbor Point Residences",
+  "location": "Tacoma, WA",
+  "assetType": "Mid-rise apartments",
+  "units": "200",
+  "yearBuilt": "1998",
+  "askingPrice": "$42,500,000"
+ },
+ "coreMetrics": [
+  {
+   "id": "noi",
+   "label": "NOI (trailing)",
+   "value": "$2,125,000",
+   "raw": 2125000,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Trailing / historical",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "capRate",
+   "label": "Cap rate",
+   "value": "5.6%",
+   "raw": 5.6,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Going-In Cap Rate: 5.60%"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "irr",
+   "label": "IRR",
+   "value": "14.1%",
+   "raw": 14.1,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Projected / pro forma",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Projected Levered IRR: 14.1%"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "dscr",
+   "label": "DSCR",
+   "value": "1.4x",
+   "raw": 1.4,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Projected / pro forma",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Year 1 DSCR: 1.40x"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "occupancy",
+   "label": "Occupancy",
+   "value": "95.5%",
+   "raw": 95.5,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Occupancy: 95.5%"
+    }
+   ],
+   "confidence": "Low",
+   "confidenceReason": "The OM contradicts itself. The OM prints 95.5% on page 1 and 91% on page 3."
+  },
+  {
+   "id": "pricePerUnit",
+   "label": "Price per unit",
+   "value": "$212,500",
+   "raw": 212500,
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Asking Price: $42.5 million ($212,500 per unit)"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  }
+ ],
+ "otherFacts": [
+  {
+   "id": "propertyName",
+   "label": "Property name",
+   "value": "Harbor Point Residences",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Harbor Point Residences"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "location",
+   "label": "Location",
+   "value": "Tacoma, WA",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Mid-rise apartments | Tacoma, WA"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "assetType",
+   "label": "Asset type",
+   "value": "Mid-rise apartments",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Mid-rise apartments | Tacoma, WA"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "units",
+   "label": "Units",
+   "value": "200",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Total Units: 200"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "yearBuilt",
+   "label": "Year built",
+   "value": "1998",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Year Built: 1998 | Renovated 2019"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "askingPrice",
+   "label": "Asking price",
+   "value": "$42,500,000",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Asking Price: $42.5 million ($212,500 per unit)"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "projectedNoi",
+   "label": "Year 1 pro forma NOI",
+   "value": "$2,380,000",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Projected / pro forma",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "annualDebtService",
+   "label": "Annual debt service",
+   "value": "$1,700,000",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Underwriting",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Annual Debt Service: $1,700,000"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "equityMultiple",
+   "label": "Equity multiple",
+   "value": "1.9x",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Projected / pro forma",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Equity Multiple: 1.9x"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "averageRent",
+   "label": "Average rent",
+   "value": "$1,615",
+   "sourceType": "Explicit",
+   "status": "Verified",
+   "period": "Current",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Average In-Place Rent $1,615"
+    }
+   ],
+   "confidence": "High",
+   "confidenceReason": "Number, unit and label all match the cited line."
+  },
+  {
+   "id": "parkingUtilization",
+   "label": "Parking utilization",
+   "value": "Not Found",
+   "sourceType": "Missing",
+   "status": "Not Found",
+   "evidence": []
+  },
+  {
+   "id": "retailArea",
+   "label": "Retail area (SF)",
+   "value": "Not Found",
+   "sourceType": "Missing",
+   "status": "Not Found",
+   "evidence": []
+  },
+  {
+   "id": "rentGrowth",
+   "label": "Projected rent growth",
+   "value": "Not Found",
+   "sourceType": "Missing",
+   "status": "Not Found",
+   "evidence": []
+  },
+  {
+   "id": "vacancy",
+   "label": "Vacancy",
+   "value": "Not Found",
+   "sourceType": "Missing",
+   "status": "Not Found",
+   "evidence": []
+  }
+ ],
+ "checks": [
+  {
+   "id": "repeat-occupancy",
+   "label": "Occupancy appears twice",
+   "status": "Conflict",
+   "detail": "The OM prints 95.5% on page 1 and 91% on page 3.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Occupancy: 95.5%"
+    },
+    {
+     "page": 3,
+     "quote": "Occupancy: 91.0%"
+    }
+   ]
+  },
+  {
+   "id": "capRate",
+   "label": "Stated cap rate",
+   "status": "Review",
+   "detail": "Stated 5.6% is based on pro forma NOI. On trailing NOI it is 5%.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Going-In Cap Rate: 5.60%"
+    },
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    },
+    {
+     "page": 1,
+     "quote": "Asking Price: $42.5 million ($212,500 per unit)"
+    }
+   ]
+  },
+  {
+   "id": "dscr",
+   "label": "Stated DSCR",
+   "status": "Review",
+   "detail": "Stated 1.4x is based on pro forma NOI. On trailing NOI it is 1.25x.",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Year 1 DSCR: 1.40x"
+    },
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    },
+    {
+     "page": 3,
+     "quote": "Annual Debt Service: $1,700,000"
+    }
+   ]
+  },
+  {
+   "id": "noiLift",
+   "label": "Pro forma NOI",
+   "status": "Review",
+   "detail": "Pro forma NOI is 12% above trailing NOI ($2,125,000 to $2,380,000). Ask what has to happen to get there.",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    }
+   ]
+  },
+  {
+   "id": "pricePerUnit",
+   "label": "Stated price per unit",
+   "status": "Pass",
+   "detail": "Stated $212,500 matches asking price ÷ units ($212,500).",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Asking Price: $42.5 million ($212,500 per unit)"
+    },
+    {
+     "page": 1,
+     "quote": "Total Units: 200"
+    }
+   ]
+  },
+  {
+   "id": "operatingStatement",
+   "label": "Income less expenses",
+   "status": "Pass",
+   "detail": "Income less expenses equals NOI in every column of the operating statement.",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Effective Gross Income $3,610,000 $3,742,500 $4,105,000"
+    },
+    {
+     "page": 2,
+     "quote": "Total Operating Expenses ($1,560,000) ($1,617,500) ($1,725,000)"
+    },
+    {
+     "page": 2,
+     "quote": "Net Operating Income $2,050,000 $2,125,000 $2,380,000"
+    }
+   ]
+  },
+  {
+   "id": "repeat-yearBuilt",
+   "label": "Year built appears twice",
+   "status": "Pass",
+   "detail": "The same value is printed on pages 1 and 3.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Year Built: 1998 | Renovated 2019"
+    },
+    {
+     "page": 3,
+     "quote": "Year Built: 1998"
+    }
+   ]
+  }
+ ],
+ "executiveSummary": "Harbor Point Residences is a 200-unit mid-rise community in Tacoma, WA, built in 1998 and renovated in 2019. It is offered at $42.5 million, or $212,500 per unit. Trailing NOI is $2,125,000, and the broker projects $2,380,000 in Year 1.",
+ "investmentThesis": "A renovated, mid-size community with projected income growth. The price only looks like a 5.60% cap rate if the Year 1 projection is met, so the case depends on proving that growth.",
+ "recommendation": "Consider",
+ "recommendationRationale": "Reasonable size and condition, but the headline cap rate and DSCR both rest on projected income, and the OM prints two different occupancy figures.",
+ "risks": [
+  {
+   "title": "Reported occupancy does not agree",
+   "severity": "High",
+   "explanation": "The offering page shows 95.5% occupancy, but the property details show 91.0%. The rent roll has to settle which is right.",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Occupancy: 91.0%"
+    }
+   ]
+  },
+  {
+   "title": "Pricing relies on the pro forma",
+   "severity": "High",
+   "explanation": "The 5.60% going-in cap rate uses Year 1 pro forma NOI, not the trailing $2,125,000.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Going-In Cap Rate: 5.60%"
+    }
+   ]
+  },
+  {
+   "title": "Debt coverage relies on the pro forma",
+   "severity": "Medium",
+   "explanation": "The 1.40x DSCR is a Year 1 figure. Annual debt service is $1,700,000.",
+   "evidence": [
+    {
+     "page": 3,
+     "quote": "Year 1 DSCR: 1.40x"
+    }
+   ]
+  },
+  {
+   "title": "Higher exit cap rate assumed",
+   "severity": "Low",
+   "explanation": "The model exits at 6.00%, above the going-in rate, which lowers the sale price.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Exit Cap Rate: 6.00%"
+    }
+   ]
+  }
+ ],
+ "opportunities": [
+  {
+   "title": "Projected income growth",
+   "severity": "Medium",
+   "explanation": "Effective gross income is projected to rise from $3,742,500 to $4,105,000.",
+   "evidence": [
+    {
+     "page": 2,
+     "quote": "Effective Gross Income $3,610,000 $3,742,500 $4,105,000"
+    }
+   ]
+  },
+  {
+   "title": "Recent renovation",
+   "severity": "Low",
+   "explanation": "The 1998 property was renovated in 2019.",
+   "evidence": [
+    {
+     "page": 1,
+     "quote": "Year Built: 1998 | Renovated 2019"
+    }
+   ]
+  }
+ ],
+ "diligenceQuestions": [
+  "Which occupancy figure is current, 95.5% or 91.0%? Please share the rent roll.",
+  "What drives the increase from trailing NOI to the Year 1 projection?",
+  "What are the loan terms behind the $1,700,000 annual debt service?",
+  "What was included in the 2019 renovation, and what was not?"
+ ],
+ "missingInformation": [],
+ "validation": {
+  "acceptedFields": 16,
+  "rejectedFields": 0,
+  "rejected": [],
+  "textTruncated": false,
+  "narrative": {
+   "checked": 19,
+   "unsupported": []
+  }
+ },
+ "meta": {
+  "fileName": "harbor-point.pdf",
+  "pageCount": 3,
+  "model": "saved extraction",
+  "promptVersion": "2026-12-26.1",
+  "processedAt": "2026-12-26T12:00:00.000Z",
+  "durationMs": 0,
+  "inputTokens": null,
+  "outputTokens": null
+ }
+}
