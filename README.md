@@ -9,7 +9,7 @@ Lovable syncs the `main` branch of this repo. Work on a branch, open a pull requ
 
 ## Stack
 
-TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with bun. The app reads PDF text in the browser (pdf.js, with tesseract.js OCR for scanned pages) and calls three n8n webhooks. Their address comes from `VITE_N8N_BASE_URL` (see `.env.example`; the default is the author's n8n):
+TanStack Start, React and TypeScript (Vite), Tailwind and shadcn/ui, built with bun. The app reads PDF text in the browser (pdf.js, with tesseract.js OCR for scanned pages) and calls three webhooks. They run the n8n workflows of the DealScreenAI repo, either in n8n or on its own small server. Their address comes from `VITE_N8N_BASE_URL` (see `.env.example`; the default is the author's server on Vercel):
 
 | Webhook | Set in | Used for |
 |---|---|---|

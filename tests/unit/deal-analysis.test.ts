@@ -23,7 +23,7 @@ test("upload uses the requested endpoint and only the data multipart field", asy
   let called = false;
   globalThis.fetch = (async (url, options) => {
     called = true;
-    expect(url).toBe("https://timotleuw.app.n8n.cloud/webhook/dealscreen-analyze");
+    expect(url).toBe("https://dealscreenai-phi.vercel.app/webhook/dealscreen-analyze");
     expect(ANALYZE_URL).toBe(url);
     expect(options?.method).toBe("POST");
     expect(options?.signal).toBeInstanceOf(AbortSignal);

@@ -45,7 +45,7 @@ export async function mockN8n(page: Page, options: Options = {}) {
     return { ok: true, question: b.question, answer: "The memorandum does not mention property taxes.", status: "Not in OM", citations: [], unverifiedNumbers: [] };
   }
 
-  await page.route("https://timotleuw.app.n8n.cloud/**", async route => {
+  await page.route("https://dealscreenai-phi.vercel.app/**", async route => {
     const url = route.request().url();
     let body: any = {};
     try { body = JSON.parse(route.request().postData() ?? "{}"); } catch { /* multipart */ }

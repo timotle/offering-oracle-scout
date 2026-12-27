@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test("the sample report opens without the backend and shows the OM's contradictions", async ({ page }) => {
   let calls = 0;
-  page.on("request", r => { if (r.url().includes("n8n.cloud")) calls++; });
+  page.on("request", r => { if (r.url().includes("dealscreenai-phi.vercel.app")) calls++; });
   await page.getByRole("button", { name: "See a sample report" }).click();
   await expect(page.getByText("This is a fictional sample")).toBeVisible();
   const checks = page.getByRole("region", { name: "Cross-checks" });
@@ -84,7 +84,7 @@ test("an unpriced OM can be priced from a target return", async ({ page }) => {
 
 test("an offline backend is explained without blaming the file", async ({ page }) => {
   await page.unrouteAll();
-  await page.route("https://timotleuw.app.n8n.cloud/**", route => route.fulfill({ status: 404, json: { code: 404, message: "The requested webhook is not registered." } }));
+  await page.route("https://dealscreenai-phi.vercel.app/**", route => route.fulfill({ status: 404, json: { code: 404, message: "The requested webhook is not registered." } }));
   await page.setInputFiles("input[type=file]", PDF.cedar);
   await page.getByRole("button", { name: /Analyze Deal/i }).click();
   await expect(page.getByRole("alert")).toContainText("offline right now");
