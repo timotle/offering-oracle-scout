@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,9 +9,11 @@ interface Props {
   onFileChange: (file: File | null) => void;
   onAnalyze: () => void;
   isAnalyzing: boolean;
+  /** Set when this file already has a saved report. */
+  onOpenSaved?: (() => void) | undefined;
 }
 
-export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Props) {
+export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpenSaved }: Props) {
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -22,8 +24,8 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
       if (isAnalyzing) return;
       const validationError = validatePdf(candidate);
       if (validationError) {
+        // A file that was already chosen stays chosen.
         setError(validationError);
-        onFileChange(null);
         return;
       }
       setError(null);
@@ -31,6 +33,14 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
     },
     [onFileChange, isAnalyzing],
   );
+
+  // A PDF dropped beside the box would make the browser leave the app and open the file.
+  useEffect(() => {
+    const stay = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", stay);
+    window.addEventListener("drop", stay);
+    return () => { window.removeEventListener("dragover", stay); window.removeEventListener("drop", stay); };
+  }, []);
 
   return (
     <div className="space-y-5">
@@ -52,6 +62,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
           e.preventDefault();
           setDragging(false);
           accept(e.dataTransfer.files?.[0]);
+          if (!isAnalyzing && e.dataTransfer.files.length > 1) setError("One PDF at a time. Only the first file was used.");
         }}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center transition-colors",
@@ -97,11 +108,18 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing }: Pro
             disabled={isAnalyzing}
             aria-label="Remove file"
             className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-navy"
-            onClick={() => onFileChange(null)}
+            onClick={() => { setError(null); onFileChange(null); }}
           >
             <X className="size-4" />
           </Button>
         </div>
+      ) : null}
+
+      {onOpenSaved && !isAnalyzing ? (
+        <p role="status" className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+          You already analyzed this file.
+          <Button type="button" variant="outline" size="sm" onClick={onOpenSaved}>Open saved report</Button>
+        </p>
       ) : null}
 
       <Button

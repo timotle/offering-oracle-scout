@@ -3,7 +3,7 @@
 
 export type TextItemLike = { str: string; hasEOL?: boolean; transform?: number[] };
 export type ExtractProgress = { stage: "reading" | "ocr"; page: number; pageCount: number };
-export type ExtractedPdf = { pages: string[]; pageCount: number; ocrPages: number[] };
+export type ExtractedPdf = { pages: string[]; pageCount: number; ocrPages: number[]; /** Pages with no text layer that OCR did not get to. */ unreadPages?: number[] };
 
 export const MIN_PAGE_CHARS = 25;      // a page with less text than this is treated as an image
 export const MAX_OCR_PAGES = 40;       // OCR is slow (a few seconds per page); cap it
@@ -75,9 +75,11 @@ export async function extractPdfText(file: File, onProgress?: (p: ExtractProgres
       pages.push(itemsToText(content.items as TextItemLike[]));
       page.cleanup();
     }
-    const ocrTargets = pagesNeedingOcr(pages).slice(0, MAX_OCR_PAGES);
+    const scanned = pagesNeedingOcr(pages);
+    const ocrTargets = scanned.slice(0, MAX_OCR_PAGES);
     const ocrPages: number[] = [];
-    if (ocrTargets.length) {
+    let read = 0;
+    if (ocrTargets.length) try {
       const { createWorker } = await import("tesseract.js");
       const worker = await createWorker("eng");
       try {
@@ -93,9 +95,13 @@ export async function extractPdfText(file: File, onProgress?: (p: ExtractProgres
           if (text.replace(/\s/g, "").length >= MIN_PAGE_CHARS) { pages[index] = text; ocrPages.push(index + 1); }
           canvas.width = 0; canvas.height = 0;
           page.cleanup();
+          read = k + 1;
         }
       } finally { await worker.terminate(); }
+    } catch (e) {
+      // Without OCR the pages that do have text are still worth reading. A cancelled analysis stops here.
+      if (e instanceof DOMException && e.name === "AbortError") throw e;
     }
-    return { pages, pageCount, ocrPages };
+    return { pages, pageCount, ocrPages, unreadPages: scanned.slice(read).map(i => i + 1) };
   } finally { await task.destroy(); }
 }
