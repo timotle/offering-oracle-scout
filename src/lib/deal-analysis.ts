@@ -109,7 +109,7 @@ export async function analyzeDealWithText(file: File, options: AnalyzeOptions = 
   try {
     let init: RequestInit;
     if (extracted) {
-      init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: file.name, sizeBytes: file.size, pages: extracted.pages, ocrPages: extracted.ocrPages }), signal: controller.signal };
+      init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: file.name, sizeBytes: file.size, pages: extracted.pages, ocrPages: extracted.ocrPages, tags: extracted.tags }), signal: controller.signal };
     } else {
       const body = new FormData();
       body.append("data", file, file.name);

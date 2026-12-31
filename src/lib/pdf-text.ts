@@ -1,9 +1,11 @@
 // Reads an OM's text in the browser so only text (not the images that make OMs large) is uploaded.
 // Pages with no text layer (scanned PDFs) are read with OCR (tesseract.js), also in the browser.
 
-export type TextItemLike = { str: string; hasEOL?: boolean; transform?: number[] };
+import { tagNumbers, type PageTags } from "./pdf-labels";
+
+export type TextItemLike = { str: string; hasEOL?: boolean; transform?: number[]; width?: number; height?: number };
 export type ExtractProgress = { stage: "reading" | "ocr"; page: number; pageCount: number };
-export type ExtractedPdf = { pages: string[]; pageCount: number; ocrPages: number[]; /** Pages with no text layer that OCR did not get to. */ unreadPages?: number[] };
+export type ExtractedPdf = { pages: string[]; pageCount: number; ocrPages: number[]; /** Per page, the label and column printed next to each number, by line. OCR pages have none. */ tags?: PageTags[]; /** Pages with no text layer that OCR did not get to. */ unreadPages?: number[] };
 
 export const MIN_PAGE_CHARS = 25;      // a page with less text than this is treated as an image
 export const MAX_OCR_PAGES = 40;       // OCR is slow (a few seconds per page); cap it
@@ -68,11 +70,15 @@ export async function extractPdfText(file: File, onProgress?: (p: ExtractProgres
   try {
     const pageCount = doc.numPages;
     const pages: string[] = [];
+    const tags: PageTags[] = [];
     for (let n = 1; n <= pageCount; n++) {
       onProgress?.({ stage: "reading", page: n, pageCount });
       const page = await doc.getPage(n);
       const content = await page.getTextContent();
-      pages.push(itemsToText(content.items as TextItemLike[]));
+      const items = content.items as TextItemLike[];
+      const lines = itemsToLines(items);
+      pages.push(lines.map(l => l.text).join("\n"));
+      tags.push(tagNumbers(items, lines));
       page.cleanup();
     }
     const scanned = pagesNeedingOcr(pages);
@@ -92,7 +98,7 @@ export async function extractPdfText(file: File, onProgress?: (p: ExtractProgres
           await page.render({ canvas, viewport }).promise;
           const { data } = await worker.recognize(canvas);
           const text = data.text.split("\n").map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
-          if (text.replace(/\s/g, "").length >= MIN_PAGE_CHARS) { pages[index] = text; ocrPages.push(index + 1); }
+          if (text.replace(/\s/g, "").length >= MIN_PAGE_CHARS) { pages[index] = text; tags[index] = {}; ocrPages.push(index + 1); }
           canvas.width = 0; canvas.height = 0;
           page.cleanup();
           read = k + 1;
@@ -102,6 +108,6 @@ export async function extractPdfText(file: File, onProgress?: (p: ExtractProgres
       // Without OCR the pages that do have text are still worth reading. A cancelled analysis stops here.
       if (e instanceof DOMException && e.name === "AbortError") throw e;
     }
-    return { pages, pageCount, ocrPages, unreadPages: scanned.slice(read).map(i => i + 1) };
+    return { pages, pageCount, ocrPages, tags, unreadPages: scanned.slice(read).map(i => i + 1) };
   } finally { await task.destroy(); }
 }
