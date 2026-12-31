@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, UploadCloud, X } from "lucide-react";
+import { FileText, FileUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { validatePdf } from "@/lib/deal-analysis";
@@ -72,20 +72,19 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
           accept(e.dataTransfer.files?.[0]);
           if (!isAnalyzing && e.dataTransfer.files.length > 1) setError("One PDF at a time. Only the first file was used.");
         }}
+        data-dragging={dragging}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center transition-colors",
+          "upload-drop flex cursor-pointer flex-col items-start justify-end rounded-lg border border-dashed p-6 sm:min-h-64 sm:p-8",
           dragging
             ? "border-brand-blue bg-accent"
-            : "border-input bg-background/60 hover:border-brand-blue-light",
+            : "border-input bg-card hover:border-brand-blue-light",
         )}
       >
-        <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-brand-blue">
-          <UploadCloud className="size-6" />
-        </span>
-        <p className="mt-4 text-base font-semibold text-navy">
+        <FileUp className="mb-auto size-8 text-brand-blue" strokeWidth={1.5} aria-hidden="true" />
+        <p className="mt-8 text-lg font-semibold text-navy">
           Drag & drop your Offering Memorandum
         </p>
-        <p className="mt-1 text-sm text-muted-foreground">or click to browse — PDF only, up to 100 MB. Scanned pages are read with OCR.</p>
+        <p className="mt-1 text-sm text-muted-foreground">or click to browse. PDF only, up to 100 MB. Scanned pages are read with OCR.</p>
         <input
           ref={inputRef}
           type="file"
@@ -99,7 +98,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       {file ? (
-        <div className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
+        <div className="flex items-center justify-between rounded-lg border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
           <div className="flex min-w-0 items-center gap-3">
             <FileText className="size-5 shrink-0 text-brand-blue" />
             <div className="min-w-0">
@@ -133,7 +132,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
       <Button
         variant="hero"
         size="lg"
-        className="h-12 w-full text-base"
+        className="h-12 w-full text-base disabled:bg-none disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none"
         disabled={!file || isAnalyzing}
         onClick={onAnalyze}
       >

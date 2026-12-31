@@ -198,14 +198,16 @@ function Index() {
         : openId ? open ? <ResultsDashboard key={open.id} saved={open} sample={isSample(open.report)} onReset={reset} onCompare={addCompare} onOpenPipeline={isSample(open.report) ? undefined : () => setView("pipeline")} />
           : <p role="status" className="text-sm text-muted-foreground">Opening the report…</p>
         : <>
-        <header className="text-center">
-          <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">AI Deal Screening</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground">
+        <div className="upload-layout">
+        <header>
+          <h1 className="text-4xl font-semibold text-navy sm:text-5xl">AI Deal Screening</h1>
+          <p className="mt-4 max-w-[38ch] text-lg leading-8 text-muted-foreground">
             Upload an Offering Memorandum and receive an instant investment summary.
           </p>
+          {!isAnalyzing && <p className="mt-6 text-sm text-muted-foreground">No memorandum to hand? <button type="button" className="text-brand-blue underline underline-offset-4" onClick={() => void openSample()}>See a sample report</button></p>}
         </header>
 
-        <div className="mt-8 rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="min-w-0">
           <DealUploader
             file={file}
             onFileChange={chooseFile}
@@ -213,15 +215,12 @@ function Index() {
             isAnalyzing={isAnalyzing}
             onOpenSaved={file && savedCopyOf(saved, file) ? () => go({ report: savedCopyOf(saved, file)!.id }) : undefined}
           />
-        </div>
-
-        {!isAnalyzing && <p className="mt-5 text-center text-sm text-muted-foreground">No memorandum to hand? <button type="button" className="text-brand-blue underline underline-offset-4" onClick={() => void openSample()}>See a sample report</button></p>}
 
         {isAnalyzing ? <div className="mt-8"><AnalysisLoader progress={progress} onCancel={cancel} /></div> : null}
         {error && !isAnalyzing ? (
           <div
             role="alert"
-            className="mt-8 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+            className="mt-8 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-5"
           >
             <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
             <div>
@@ -232,6 +231,8 @@ function Index() {
           </div>
         ) : null}
         {saved.length > 0 && !isAnalyzing ? <SavedReports reports={saved} onOpen={id => go({ report: id })} onDelete={id => void deleteSavedReport(id)} /> : null}
+        </div>
+        </div>
         </>}
       </div>
     </main>

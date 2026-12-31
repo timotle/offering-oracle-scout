@@ -55,7 +55,7 @@ test("evidence search and type filter narrow the list", async ({ page }) => {
   await page.getByPlaceholder("Search keywords").fill("");
   await page.locator("select").last().selectOption("Risk");
   await expect(rows.first()).toBeVisible();
-  for (const label of await rows.locator("p.uppercase").allTextContents()) expect(label.toLowerCase()).toBe("risk");
+  for (const label of await rows.getByTestId("evidence-type").allTextContents()) expect(label.toLowerCase()).toBe("risk");
 });
 
 test("Ask the OM gives a verified answer with citations, or says Not in OM", async ({ page }) => {
