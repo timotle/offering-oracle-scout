@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle2, Columns3, Download, FileJson, FileText, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 import { ChatPanel } from "@/components/ChatPanel";
 import { CrossChecks } from "@/components/CrossChecks";
@@ -78,6 +78,13 @@ export function ResultsDashboard({ saved, onReset, sample = false, onCompare, on
     const timer = setTimeout(() => document.getElementById(`evidence-${selected.key}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" }), 60);
     return () => clearTimeout(timer);
   }, [tab, selected]);
+  const tabStart = useRef<HTMLDivElement>(null);
+  /** From far down one tab, the next one opens at its top, with the tabs still in view. */
+  const changeTab = (next: string) => {
+    setTab(next);
+    const start = tabStart.current;
+    if (start && start.getBoundingClientRect().top < 0) requestAnimationFrame(() => start.scrollIntoView({ behavior: "instant", block: "start" }));
+  };
   const selectEvidence = (key: string, page: number) => { setSelected({ key, page }); setEvidenceQuery(""); setEvidenceType(ALL_TYPES); setTab("evidence"); };
   const download = (blob: Blob, extension: string) => { setExportError(null); void deliverFile(blob, reportFilename(report, extension)).catch(() => setExportError("The download couldn’t start. Please try again.")); };
   const findingCard = (finding: Finding, key: string) => <article key={key} className="rounded-lg border bg-card p-5">
@@ -98,7 +105,7 @@ export function ResultsDashboard({ saved, onReset, sample = false, onCompare, on
       <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0"/><span className="break-words">{report.property.location}</span></p>
       <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 md:grid-cols-4">{[["Asset type", report.property.assetType], ["Units", report.property.units], ["Year built", report.property.yearBuilt], ["Asking price", report.property.askingPrice]].map(([label, value]) => <div key={label}><dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-base font-semibold text-navy">{value}</dd></div>)}</dl>
     </header>
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className="report-actions mb-4 flex flex-wrap gap-2">
       <Button variant="default" disabled={!pdf} onClick={() => { if (pdf) download(pdf, "pdf"); }}><Download/>{pdf ? "Download PDF report" : pdfError ? "PDF unavailable" : "Preparing PDF…"}</Button>
       <Button variant="outline" onClick={() => download(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }), "json")}><FileJson/>Download JSON</Button>
       {onCompare && <Button variant="outline" onClick={() => onCompare(report)}><Columns3/>Add to comparison</Button>}
@@ -109,8 +116,9 @@ export function ResultsDashboard({ saved, onReset, sample = false, onCompare, on
     {unreadPages.length > 0 && <p className="mb-4 border-l-2 border-warning pl-3 text-sm text-muted-foreground">{unreadPages.length === 1 ? `Page ${unreadPages[0]} is a scanned image that wasn’t` : `Pages ${unreadPages.join(", ")} are scanned images that weren’t`} read. Figures that appear only there are missing from this report.</p>}
     {pdfError && <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive">{pdfError}<Button variant="outline" size="sm" onClick={() => setPdfAttempt(a => a + 1)}>Retry PDF</Button></div>}
     {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
-    <Tabs value={tab} onValueChange={setTab}>
-      <div className="overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="underwriting">Underwriting</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="chat">Ask the OM</TabsTrigger></TabsList></div>
+    <Tabs value={tab} onValueChange={changeTab}>
+      <div ref={tabStart} aria-hidden="true"/>
+      <div className="report-tabs overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="underwriting">Underwriting</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="chat">Ask the OM</TabsTrigger></TabsList></div>
       <TabsContent value="overview" className="mt-5 space-y-6">
         <div className="overview-gallery">
         <div className="gallery-editorial">

@@ -155,6 +155,19 @@
 @media(max-width:1000px) { .gallery-nav-inner { justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 24px; } .gallery-brand { position:static; } .gallery-workspace { padding:25px; } .overview-gallery { grid-template-columns:1fr; } .gallery-summary p { max-width:75ch; } }
 @media(max-width:600px) { .gallery-nav-inner { justify-content:center; padding:12px; } .gallery-nav-links { gap:3px; } .gallery-nav-links button { font-size:12px; padding-inline:8px; } .gallery-workspace { padding:18px 16px; } .gallery-upload-workspace { padding:52px 16px; } .gallery-metric-grid { flex-direction:column; align-items:stretch; } .gallery-metric-col { display:contents; } }
 
+/* Report tabs stay in reach on long reports, and only the content below them moves. */
+.report-tabs { border-radius:8px 8px 0 0; position:sticky; top:0; z-index:20; padding-top:8px; background:color-mix(in oklch, var(--background) 92%, var(--accent)); margin-inline:-12px; padding-inline:12px; scrollbar-width:none; }
+.report-tabs::-webkit-scrollbar { display:none; }
+@keyframes panel-in { from { opacity:0; transform:translateY(10px); } }
+[role=tabpanel][data-state=active] { animation:panel-in .35s cubic-bezier(.22,.61,.36,1) backwards; }
+@media(prefers-reduced-motion:reduce) { [role=tabpanel][data-state=active] { animation:none; } }
+@media(max-width:600px) {
+  .report-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); }
+  .report-actions button { padding-inline:6px; font-size:13px; }
+  .compare-table { min-width:0; }
+  .compare-table tr > th:first-child { position:sticky; left:0; z-index:1; min-width:116px; padding-inline:12px; background:var(--muted); }
+}
+
 /* Approved team pipeline: open editorial wall, no raised lane/card shadows. */
 .pipeline-editorial-board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; margin-top:32px; min-height:520px; align-items:stretch; }
 .pipeline-editorial-lane { min-width:0; background:transparent; box-shadow:none; border-radius:0; padding:10px 12px; border-inline-start:1px solid rgb(213 191 255 / 12%); }
