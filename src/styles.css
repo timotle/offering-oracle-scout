@@ -158,9 +158,11 @@
 /* Report tabs stay in reach on long reports, and only the content below them moves. */
 .report-tabs { border-radius:8px 8px 0 0; position:sticky; top:0; z-index:20; padding-top:8px; background:color-mix(in oklch, var(--background) 92%, var(--accent)); margin-inline:-12px; padding-inline:12px; scrollbar-width:none; }
 .report-tabs::-webkit-scrollbar { display:none; }
-@keyframes panel-in { from { opacity:0; transform:translateY(10px); } }
-[role=tabpanel][data-state=active] { animation:panel-in .35s cubic-bezier(.22,.61,.36,1) backwards; }
-@media(prefers-reduced-motion:reduce) { [role=tabpanel][data-state=active] { animation:none; } }
+.tab-pill { position:absolute; top:0; left:0; border-radius:calc(var(--radius) - 2px); background:var(--accent); transition:transform .2s cubic-bezier(.77,0,.175,1), width .2s cubic-bezier(.77,0,.175,1); }
+.report-tabs [role=tab] { position:relative; background:none; transition:color .15s; }
+@keyframes panel-in { from { opacity:0; transform:translateY(4px); } }
+[role=tabpanel][data-state=active] { animation:panel-in .18s cubic-bezier(.16,1,.3,1) backwards; }
+@media(prefers-reduced-motion:reduce) { [role=tabpanel][data-state=active] { animation:none; } .tab-pill { transition:none; } }
 @media(max-width:600px) {
   .report-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); }
   .report-actions button { padding-inline:6px; font-size:13px; }

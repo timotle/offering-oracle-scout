@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, CheckCircle2, Columns3, Download, FileJson, FileText, MapPin, Search, ShieldCheck, Users } from "lucide-react";
 import { ChatPanel } from "@/components/ChatPanel";
 import { CrossChecks } from "@/components/CrossChecks";
@@ -7,6 +7,7 @@ import { UnderwritingPanel } from "@/components/UnderwritingPanel";
 import { useTeam } from "@/components/PipelineBoard";
 import { isValidTeamCode, saveDealOnce } from "@/lib/roadmap";
 import { Button } from "@/components/ui/button";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Evidence, Finding, Metric, Report } from "@/lib/deal-analysis";
@@ -29,9 +30,18 @@ function ConfidenceNote({ metric }: { metric: Metric }) {
   if (!metric.confidence || metric.confidence === "High") return null;
   return <p className={cn("mt-3 break-words border-l-2 pl-2 text-xs leading-5", metric.confidence === "Low" ? "border-destructive text-destructive" : "border-warning text-warning")}><strong>{metric.confidence} confidence.</strong> {metric.confidenceReason}</p>;
 }
-function Citations({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: string; onSelect: (key: string, page: number) => void }) {
+/** Page buttons. With `preview`, pointing at one or focusing it shows the quote, and a click still opens the evidence. */
+function Citations({ evidence, rowKey, onSelect, preview = false }: { evidence: Evidence[]; rowKey: string; onSelect: (key: string, page: number) => void; preview?: boolean }) {
   const pages = [...new Set(evidence.flatMap(e => e.page === null ? [] : [e.page]))];
-  return <span className="inline-flex flex-wrap gap-1.5">{pages.map(page => <Button key={page} variant="outline" size="sm" className="h-7 px-2 text-xs text-brand-blue" aria-label={`View evidence on page ${page}`} onClick={() => onSelect(rowKey, page)}><FileText className="size-3"/>p. {page}</Button>)}</span>;
+  return <span className="inline-flex flex-wrap gap-1.5">{pages.map(page => {
+    const button = <Button key={page} variant="outline" size="sm" className="h-7 px-2 text-xs text-brand-blue" aria-label={`View evidence on page ${page}`} onClick={() => onSelect(rowKey, page)}><FileText className="size-3"/>p. {page}</Button>;
+    if (!preview) return button;
+    return <HoverCard key={page} openDelay={120} closeDelay={80}><HoverCardTrigger asChild>{button}</HoverCardTrigger>
+      <HoverCardContent align="start" collisionPadding={12} className="w-80 max-w-[calc(100vw-24px)] duration-150">
+        <p className="text-xs font-medium text-brand-blue">Page {page}</p>
+        {evidence.filter(e => e.page === page).map((e, i) => <blockquote key={i} className="mt-2 line-clamp-6 break-words border-l-2 border-brand-blue/40 pl-3 text-sm italic leading-6">“{fullQuote(e)}”</blockquote>)}
+      </HoverCardContent></HoverCard>;
+  })}</span>;
 }
 function Quotes({ evidence, rowKey, onSelect }: { evidence: Evidence[]; rowKey: string; onSelect: (key: string, page: number) => void }) {
   return <div className="mt-4 space-y-3">{evidence.map((e, i) => <div key={i} className="border-l-2 border-brand-blue/30 pl-3"><blockquote className="mb-2 break-words text-sm italic leading-6 text-muted-foreground">“{fullQuote(e)}”</blockquote><Citations evidence={[e]} rowKey={rowKey} onSelect={onSelect}/>{e.page === null && <span className="text-xs text-muted-foreground">Page unavailable</span>}</div>)}</div>;
@@ -78,6 +88,21 @@ export function ResultsDashboard({ saved, onReset, sample = false, onCompare, on
     const timer = setTimeout(() => document.getElementById(`evidence-${selected.key}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" }), 60);
     return () => clearTimeout(timer);
   }, [tab, selected]);
+  const tabList = useRef<HTMLDivElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  // One highlight that slides to the open tab, measured again when the tabs change size.
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    if (!list) return;
+    const place = () => {
+      const active = list.querySelector<HTMLElement>("[role=tab][data-state=active]");
+      if (active && pill.current) Object.assign(pill.current.style, { width: `${active.offsetWidth}px`, height: `${active.offsetHeight}px`, transform: `translate(${active.offsetLeft}px, ${active.offsetTop}px)` });
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    list.querySelectorAll("[role=tab]").forEach(t => watch.observe(t));
+    return () => watch.disconnect();
+  }, [tab]);
   const tabStart = useRef<HTMLDivElement>(null);
   /** From far down one tab, the next one opens at its top, with the tabs still in view. */
   const changeTab = (next: string) => {
@@ -118,16 +143,16 @@ export function ResultsDashboard({ saved, onReset, sample = false, onCompare, on
     {exportError && <p role="alert" className="mb-4 text-sm text-destructive">{exportError}</p>}
     <Tabs value={tab} onValueChange={changeTab}>
       <div ref={tabStart} aria-hidden="true"/>
-      <div className="report-tabs overflow-x-auto border-b"><TabsList className="h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="underwriting">Underwriting</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="chat">Ask the OM</TabsTrigger></TabsList></div>
+      <div className="report-tabs overflow-x-auto border-b"><TabsList ref={tabList} className="relative h-auto min-w-full justify-start gap-1 rounded-none bg-transparent p-0 pb-2"><span ref={pill} aria-hidden="true" className="tab-pill"/><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="financials">Financials</TabsTrigger><TabsTrigger value="underwriting">Underwriting</TabsTrigger><TabsTrigger value="summary">Summary &amp; thesis</TabsTrigger><TabsTrigger value="risks">Risks <span className="ml-1 text-xs">{report.risks.length}</span></TabsTrigger><TabsTrigger value="evidence">Evidence</TabsTrigger><TabsTrigger value="chat">Ask the OM</TabsTrigger></TabsList></div>
       <TabsContent value="overview" className="mt-5 space-y-6">
         <div className="overview-gallery">
         <div className="gallery-editorial">
         <div className="gallery-recommendation rounded-xl border border-border border-l-4 border-l-brand-blue bg-card px-5 py-5"><div className="flex flex-wrap items-center gap-3"><h2 className={sectionTitle}>Recommendation</h2><span className={cn("rounded-full border px-3 py-1 text-sm font-semibold", recommendationStyle[report.recommendation])}>{report.recommendation}</span></div><p className={cn(prose, "mt-3")}>{report.recommendationRationale}</p></div>
         <div className="gallery-summary"><h2 className={sectionTitle}>Executive summary</h2><p className={cn(prose, "mt-3")}>{report.executiveSummary}</p>{!!report.validation.narrative?.unsupported.length && <p className="mt-3 border-l-2 border-warning pl-3 text-sm text-muted-foreground">{report.validation.narrative.unsupported.length} {report.validation.narrative.unsupported.length === 1 ? "number" : "numbers"} in the written parts could not be found in the OM. <button type="button" className="text-brand-blue underline" onClick={() => setTab("evidence")}>See the Evidence tab</button></p>}</div>
         </div>
-        <div className="gallery-metrics"><h2 className={sectionTitle}>Core metrics</h2><div className="gallery-metric-grid mt-3">{[0, 1].map(col => <div key={col} className="gallery-metric-col">{report.coreMetrics.map((metric, i) => i % 2 === col ? <article key={i} style={{ order: i }} className="gallery-metric min-w-0 rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h3 className="min-w-0 break-words text-sm font-medium text-navy">{metric.label}</h3><SourceBadge metric={metric}/></div><p className={cn("mt-3 break-words text-2xl font-semibold tabular-nums sm:text-[1.8rem]", metric.sourceType === "Missing" || metric.status !== "Verified" ? "text-muted-foreground" : "text-navy")}>{metric.value}</p>{metric.period && <p className="mt-2 text-xs text-muted-foreground">{metric.period}</p>}{metric.note && <p className="mt-3 break-words text-xs leading-5 text-muted-foreground">{metric.note}</p>}<ConfidenceNote metric={metric}/>{metric.evidence.some(e => e.page !== null) && <div className="mt-3"><Citations evidence={metric.evidence} rowKey={`core-${i}`} onSelect={selectEvidence}/></div>}</article> : null)}</div>)}</div></div>
+        <div className="gallery-metrics"><h2 className={sectionTitle}>Core metrics</h2><div className="gallery-metric-grid mt-3">{[0, 1].map(col => <div key={col} className="gallery-metric-col">{report.coreMetrics.map((metric, i) => i % 2 === col ? <article key={i} style={{ order: i }} className="gallery-metric min-w-0 rounded-xl border bg-card p-5 shadow-[var(--shadow-card)]"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><h3 className="min-w-0 break-words text-sm font-medium text-navy">{metric.label}</h3><SourceBadge metric={metric}/></div><p className={cn("mt-3 break-words text-2xl font-semibold tabular-nums sm:text-[1.8rem]", metric.sourceType === "Missing" || metric.status !== "Verified" ? "text-muted-foreground" : "text-navy")}>{metric.value}</p>{metric.period && <p className="mt-2 text-xs text-muted-foreground">{metric.period}</p>}{metric.note && <p className="mt-3 break-words text-xs leading-5 text-muted-foreground">{metric.note}</p>}<ConfidenceNote metric={metric}/>{metric.evidence.some(e => e.page !== null) && <div className="mt-3"><Citations preview evidence={metric.evidence} rowKey={`core-${i}`} onSelect={selectEvidence}/></div>}</article> : null)}</div>)}</div></div>
         </div>
-        {!!report.checks?.length && <CrossChecks checks={report.checks} citations={(evidence, key) => <Citations evidence={evidence} rowKey={key} onSelect={selectEvidence}/>}/>}
+        {!!report.checks?.length && <CrossChecks checks={report.checks} citations={(evidence, key) => <Citations preview evidence={evidence} rowKey={key} onSelect={selectEvidence}/>}/>}
         {report.missingInformation.length > 0 && <div className="border-t pt-5"><h2 className={sectionTitle}>Missing information</h2><dl className="mt-3 divide-y">{report.missingInformation.map((m, i) => <div key={i} className="py-3"><dt className="text-sm font-medium">{m.metric} <span className="ml-2 text-xs text-muted-foreground">{m.status}</span></dt>{m.reason && <dd className="mt-1 text-sm text-muted-foreground">{m.reason}</dd>}</div>)}</dl></div>}
       </TabsContent>
       <TabsContent value="financials" className="mt-6"><h2 className={sectionTitle}>Financial metrics &amp; property facts</h2><div className="mt-4 overflow-x-auto rounded-lg border bg-card"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-muted text-xs uppercase text-muted-foreground"><tr>{["Metric", "Value", "Source", "Period", "Page", "Evidence quote"].map(h => <th key={h} className="p-4 font-medium">{h}</th>)}</tr></thead><tbody className="divide-y">{metrics.map(({ metric: m, key }) => <tr key={key}><th className="p-4 align-top font-medium">{m.label}</th><td className="p-4 align-top"><span className={m.status !== "Verified" ? "text-muted-foreground" : ""}>{m.value}</span>{m.note && <p className="mt-2 text-xs text-muted-foreground">{m.note}</p>}<ConfidenceNote metric={m}/></td><td className="p-4 align-top"><SourceBadge metric={m}/></td><td className="p-4 align-top text-muted-foreground">{m.period ?? "—"}</td><td className="p-4 align-top"><Citations evidence={m.evidence} rowKey={key} onSelect={selectEvidence}/>{!m.evidence.some(e => e.page !== null) && "—"}</td><td className="max-w-sm p-4 align-top text-muted-foreground">{m.evidence.length ? m.evidence.map((e, i) => <p key={i} className="mb-2 break-words">“{fullQuote(e)}” {e.page === null ? "" : `(p. ${e.page})`}</p>) : "No evidence returned"}</td></tr>)}</tbody></table></div><p className="mt-4 text-xs leading-5 text-muted-foreground">{SOURCE_LEGEND}</p></TabsContent>
