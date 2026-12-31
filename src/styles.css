@@ -154,7 +154,33 @@
 /* Cards are soft fills on a quiet ground, without outlines. Purple is kept for what is selected or next. */
 .gallery-metric { border-color:transparent; }
 @media(max-width:1000px) { .gallery-nav-inner { justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 24px; } .gallery-brand { position:static; } .gallery-workspace { padding:25px; } .overview-gallery { grid-template-columns:1fr; } .gallery-summary p { max-width:75ch; } }
-@media(max-width:600px) { .gallery-nav-inner { justify-content:center; padding:12px; } .gallery-nav-links { gap:3px; } .gallery-nav-links button { font-size:12px; padding-inline:8px; } .gallery-workspace { padding:18px 16px; } .gallery-upload-workspace { padding:52px 16px; } .gallery-metric-grid { flex-direction:column; align-items:stretch; } .gallery-metric-col { display:contents; } }
+@media(max-width:600px) { .gallery-nav-inner { min-height:0; justify-content:flex-start; padding:12px 16px; } .gallery-workspace { padding:18px 16px; } .gallery-upload-workspace { padding:52px 16px; } }
+/* One column: the numbers come before the long summary. */
+@media(max-width:1000px) { .gallery-editorial { display:contents; } .gallery-metrics { order:1; } .gallery-summary { order:2; } }
+@media(max-width:600px) {
+  /* The three screens sit in a bar at the bottom, in reach of a thumb. */
+  main { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  .gallery-nav-links { position:fixed; inset:auto 0 0; z-index:30; display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:6px 10px calc(6px + env(safe-area-inset-bottom)); background:var(--popover); border-top:1px solid var(--border); }
+  .gallery-nav-links button { height:50px; flex-direction:column; gap:3px; padding:0 4px; font-size:11px; }
+  .gallery-nav-links button svg { width:18px; height:18px; }
+  .gallery-metric-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:10px; }
+  .gallery-metric-col { display:contents; }
+  .gallery-metric { padding:14px; }
+  .gallery-metric > p:nth-of-type(1) { margin-top:8px; font-size:1.25rem; line-height:1.3; }
+  /* Each fact becomes a short block, so nothing has to be scrolled sideways. */
+  .facts-table { min-width:0; }
+  .facts-table, .facts-table tbody { display:block; }
+  .facts-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .facts-table tbody tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 12px; padding:14px 16px; }
+  .facts-table tbody tr > * { padding:0; max-width:none; }
+  .facts-table tr > :nth-child(1) { order:1; color:var(--muted-foreground); }
+  .facts-table tr > :nth-child(3) { order:2; justify-self:end; }
+  .facts-table tr > :nth-child(2) { order:3; font-size:1rem; font-weight:600; }
+  .facts-table tr > :nth-child(2) p { font-weight:400; }
+  .facts-table tr > :nth-child(5) { order:4; justify-self:end; }
+  .facts-table tr > :nth-child(4) { order:5; grid-column:1/-1; font-size:.75rem; }
+  .facts-table tr > :nth-child(6) { order:6; grid-column:1/-1; font-size:.8125rem; }
+}
 
 /* Report tabs stay in reach on long reports, and only the content below them moves. */
 .report-tabs { border-radius:8px 8px 0 0; position:sticky; top:0; z-index:20; padding-top:8px; background:var(--background); margin-inline:-12px; padding-inline:12px; scrollbar-width:none; }
@@ -180,4 +206,4 @@
 .pipeline-editorial-board input, .pipeline-editorial-board select, .pipeline-editorial-board button { box-shadow:none; }
 .pipeline-editorial-board :focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
 @media(max-width:1000px) { .pipeline-editorial-board { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 0; min-height:0; } .pipeline-editorial-lane { min-height:160px; } .pipeline-editorial-lane:nth-child(odd) { border-inline-start:0; } }
-@media(max-width:600px) { .pipeline-editorial-board { grid-template-columns:minmax(0,1fr); gap:18px; } .pipeline-editorial-lane { border-inline-start:0; min-height:80px; padding:8px 0; } }
+@media(max-width:600px) { .pipeline-editorial-board { grid-template-columns:minmax(0,1fr); gap:18px; } .pipeline-editorial-lane { border-inline-start:0; min-height:0; padding:4px 0; } }

@@ -42,3 +42,22 @@ test("the tab highlight ends up on the open tab", async ({ page }) => {
     }).toBeLessThan(2);
   }
 });
+
+test("on a phone the main screens are in a bottom bar and facts need no sideways scrolling", async ({ page }) => {
+  await mockN8n(page);
+  await openApp(page);
+  await page.setViewportSize({ width: 390, height: 700 });
+  await analyze(page, PDF.cedar);
+  await openTab(page, "Financials");
+  const table = page.locator(".facts-table");
+  expect(await table.evaluate(t => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0);
+  const bar = page.getByRole("navigation", { name: "Main navigation" });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  // The end of the page is not hidden behind the bar.
+  const [end, top] = [await page.locator("footer").last().boundingBox(), await bar.boundingBox()];
+  expect(end!.y + end!.height).toBeLessThanOrEqual(top!.y);
+  await openTab(page, "Overview");
+  await page.getByRole("button", { name: "View evidence on page 2" }).first().click();
+  await expect(page.getByRole("tab", { name: /^Evidence/ })).toBeInViewport({ ratio: 1 });
+});

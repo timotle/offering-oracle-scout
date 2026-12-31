@@ -70,7 +70,7 @@ export function UnderwritingPanel({ report }: { report: Report }) {
     {failed && <p role="alert" className="text-sm text-destructive">The download couldn’t start. Please try again.</p>}
 
     <section aria-label="Assumptions"><h3 className="font-semibold text-navy">Assumptions</h3>
-      <div className="mt-3 grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">{KEYS.map(k => {
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-5 lg:grid-cols-4">{KEYS.map(k => {
         const f = FIELDS[k], text = typed[k] ?? show(k, start.values[k]), empty = text.trim() === "", problem = empty && (k === "price" || k === "noi") ? null : problemWith(k, values[k]);
         const om = origins[k]?.from === "OM";
         return <div key={k} className="min-w-0"><label htmlFor={`uw-${k}`} className="text-sm font-medium">{f.label} <span className="text-xs font-normal text-muted-foreground">{f.unit}{f.hint ? ` ${f.hint}` : ""}</span></label>
