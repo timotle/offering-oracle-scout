@@ -348,6 +348,34 @@ test("a slow answer for one team never shows up under another team", async ({ pa
   await expect(page.getByText(/other-team.*No deals yet/)).toBeVisible();
 });
 
+test("a teammate's changes appear without pressing Refresh, and a note being typed is kept", async ({ page }) => {
+  const teams = await mockN8n(page);
+  await page.clock.install();
+  await openApp(page);
+  const card = await savedDeal(page);
+  await card.getByPlaceholder("Add a note").fill("Half a thou");
+  const deal = Object.values(teams.teams)[0]![0];
+  deal.stage = "Offer";
+  deal.notes.push({ at: new Date().toISOString(), by: "Ben", text: "Broker called" });
+  await page.clock.runFor(21_000);
+  await expect(card.locator("select")).toHaveValue("Offer");
+  await expect(card.getByText("Broker called")).toBeVisible();
+  await expect(card.getByPlaceholder("Add a note")).toHaveValue("Half a thou");
+});
+
+test("changing a deal that a teammate deleted says so and removes the old card", async ({ page }) => {
+  const card = await savedDeal(page);
+  await page.route("**/webhook/dealscreen-pipeline", async route => {
+    const action = JSON.parse(route.request().postData() ?? "{}").action;
+    if (action === "update") return route.fulfill({ status: 404, headers: CORS, json: { ok: false, error: "Deal not found." } });
+    if (action === "list") return route.fulfill({ headers: CORS, json: { stages: ["New", "Screening", "Diligence", "Offer", "Passed"], deals: [] } });
+    return route.fallback();
+  });
+  await card.locator("select").selectOption("Offer");
+  await expect(page.getByRole("alert")).toHaveText(/teammate already deleted/);
+  await expect(card).toHaveCount(0);
+});
+
 // ---------- Everything at once ----------
 test("200 random clicks and keys never crash the app or start a second analysis", async ({ page }) => {
   test.setTimeout(120_000);

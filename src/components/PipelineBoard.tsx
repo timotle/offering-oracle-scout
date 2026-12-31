@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { TEAM_KEY, isValidTeamCode, pipelineRequest, type PipelineDeal, type PipelineState } from "@/lib/roadmap";
 
 type Team = { code: string; name: string };
+/** How often an open board looks for teammates' changes. */
+const REFRESH_MS = 20_000;
 // Keeps the team when the browser refuses storage, until the page closes.
 let remembered: Team | null = null;
 function loadTeam(): Team {
@@ -36,36 +38,63 @@ export function PipelineBoard({ onBack }: { onBack: () => void }) {
   const state = board?.team === team.code ? board.state : null;
   const latest = useRef(0);
   const changing = useRef(false);
+  const checking = useRef(false);
+  const loadFailed = useRef(false);
   const [allNotes, setAllNotes] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   useEffect(() => setDraft(team), [team]);
 
+  /** Looks for teammates' changes in the background. It never interrupts: failures stay quiet and a newer request wins. */
+  const sync = useCallback(async () => {
+    if (!isValidTeamCode(team.code) || changing.current || checking.current) return;
+    checking.current = true;
+    const seen = latest.current;
+    try {
+      const next = await pipelineRequest({ action: "list", teamCode: team.code });
+      if (seen !== latest.current) return;
+      setBoard({ team: team.code, state: next });
+      if (loadFailed.current) { loadFailed.current = false; setError(null); }
+    } catch { /* the next check tries again */ } finally { checking.current = false; }
+  }, [team.code]);
   /** Resolves to true once the server has saved it. An answer that arrives after a newer request is not shown. */
   const run = useCallback(async (body: Omit<Parameters<typeof pipelineRequest>[0], "teamCode">): Promise<boolean> => {
     if (!isValidTeamCode(team.code)) return false;
     if (body.action !== "list") { if (changing.current) return false; changing.current = true; }
     const request = ++latest.current;
-    setBusy(true); setError(null);
+    let gone = false;
+    setBusy(true); setError(null); loadFailed.current = false;
     try {
       const next = await pipelineRequest({ ...body, teamCode: team.code, savedBy: team.name });
       if (request === latest.current) setBoard({ team: team.code, state: next });
       return true;
     } catch (e) {
-      if (request === latest.current) setError(e instanceof Error ? e.message : "The pipeline request failed.");
+      if (request === latest.current) {
+        const message = e instanceof Error ? e.message : "The pipeline request failed.";
+        loadFailed.current = body.action === "list";
+        gone = message === "Deal not found.";
+        setError(gone ? "A teammate already deleted this deal, so nothing was changed." : message);
+      }
       return false;
     } finally {
       if (body.action !== "list") changing.current = false;
       if (request === latest.current) setBusy(false);
+      if (gone) void sync();
     }
-  }, [team]);
+  }, [team, sync]);
   const addNote = async (id: string) => {
     const text = (notes[id] ?? "").trim();
     // The words stay in the box until they are saved.
     if (text && await run({ action: "update", id, note: text })) setNotes(n => ((n[id] ?? "").trim() === text ? { ...n, [id]: "" } : n));
   };
   useEffect(() => { void run({ action: "list" }); }, [run]);
+  useEffect(() => {
+    const check = () => { if (document.visibilityState === "visible") void sync(); };
+    const timer = setInterval(check, REFRESH_MS);
+    document.addEventListener("visibilitychange", check);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", check); };
+  }, [sync]);
 
   return <section aria-label="Team pipeline" className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
