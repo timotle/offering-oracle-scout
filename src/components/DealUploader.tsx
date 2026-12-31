@@ -76,7 +76,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
           "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center transition-colors",
           dragging
             ? "border-brand-blue bg-accent"
-            : "border-border bg-background/60 hover:border-brand-blue-light",
+            : "border-input bg-background/60 hover:border-brand-blue-light",
         )}
       >
         <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-brand-blue">
