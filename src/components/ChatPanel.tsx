@@ -27,7 +27,7 @@ export function ChatPanel({ saved }: { saved: SavedReport }) {
   const submit = () => { if (busy || !question.trim()) return; ask(question); setQuestion(""); };
 
   return <div className="space-y-6">
-    <div className="flex items-start gap-3"><MessageSquare className="mt-1 size-5 shrink-0 text-brand-blue"/><div><h2 className="text-lg font-semibold text-navy">Ask the OM</h2><p className="mt-1 text-sm text-muted-foreground">Answers come only from this memorandum. Each one is checked against the quoted lines, and numbers the quotes don’t support are flagged.</p></div></div>
+    <div className="flex items-start gap-3"><MessageSquare className="mt-1 size-5 shrink-0 text-brand-blue"/><div><h2 className="section-title">Ask the OM</h2><p className="mt-1 text-sm text-muted-foreground">Answers come only from this memorandum. Each one is checked against the quoted lines, and numbers the quotes don’t support are flagged.</p></div></div>
     {entries.length === 0 && <div className="flex flex-wrap gap-2">{SUGGESTIONS.map(s => <Button key={s} variant="outline" size="sm" className="h-auto whitespace-normal py-2 text-left" onClick={() => ask(s)}>{s}</Button>)}</div>}
     <ol className="space-y-5" aria-live="polite">{entries.map((e, i) => <li key={i} className="space-y-3">
       <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground">{e.question}</p>

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Columns3, ScanSearch, Users } from "lucide-react";
+import { AlertCircle, ScanSearch } from "lucide-react";
 import { CompareView } from "@/components/CompareView";
 import { PipelineBoard } from "@/components/PipelineBoard";
 import { SavedReports } from "@/components/SavedReports";
@@ -177,18 +177,18 @@ function Index() {
   const onUpload = view === "home" && !openId;
   const banner = "mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-4 py-3 text-sm";
   return (
-    <main className="min-h-screen bg-[image:var(--gradient-surface)]">
+    <main className="min-h-screen">
       <header className="gallery-nav">
         <div className="gallery-nav-inner">
-          <button type="button" className="gallery-brand" onClick={() => setView("home")}><span className="gallery-logo"><ScanSearch className="size-6" /></span>DealScreen AI</button>
+          <button type="button" className="gallery-brand" onClick={() => setView("home")}><span className="gallery-logo"><ScanSearch className="size-5" /></span>DealScreen AI</button>
           <nav aria-label="Main navigation" className="gallery-nav-links">
-            <Button variant="ghost" aria-current={view === "home" ? "page" : undefined} onClick={() => setView("home")}><ScanSearch />Analyze</Button>
-            <Button variant="ghost" aria-current={view === "compare" ? "page" : undefined} onClick={() => setView("compare")}><Columns3 />Compare deals{compare.length ? ` (${compare.length})` : ""}</Button>
-            <Button variant="ghost" aria-current={view === "pipeline" ? "page" : undefined} onClick={() => setView("pipeline")}><Users />Team pipeline</Button>
+            <Button variant="ghost" aria-current={view === "home" ? "page" : undefined} onClick={() => setView("home")}>Analyze</Button>
+            <Button variant="ghost" aria-current={view === "compare" ? "page" : undefined} onClick={() => setView("compare")}>Compare deals{compare.length ? ` (${compare.length})` : ""}</Button>
+            <Button variant="ghost" aria-current={view === "pipeline" ? "page" : undefined} onClick={() => setView("pipeline")}>Team pipeline</Button>
           </nav>
         </div>
       </header>
-      <div className={!onUpload ? "gallery-workspace" : "gallery-upload-workspace"}>
+      <div className={!onUpload ? "gallery-workspace" : "gallery-workspace upload-layout"}>
         {ready && <div role="status" className={banner}><span>{ready.report.property.name} is ready.</span><Button variant="outline" size="sm" onClick={() => { setWaiting(null); go({ report: ready.id }); }}>Open report</Button></div>}
         {error && !onUpload && <div role="alert" className={banner}><span><strong className="text-destructive">Analysis failed.</strong> {error}</span><Button variant="outline" size="sm" onClick={() => setError(null)}>Dismiss</Button></div>}
         {isAnalyzing && !onUpload && <div role="status" className={banner}><span>Still analyzing {file?.name}…</span><Button variant="outline" size="sm" onClick={() => go({})}>Show progress</Button></div>}
@@ -198,14 +198,16 @@ function Index() {
         : openId ? open ? <ResultsDashboard key={open.id} saved={open} sample={isSample(open.report)} onReset={reset} onCompare={addCompare} onOpenPipeline={isSample(open.report) ? undefined : () => setView("pipeline")} />
           : <p role="status" className="text-sm text-muted-foreground">Opening the report…</p>
         : <>
-        <header className="text-center">
-          <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">AI Deal Screening</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground">
+        <header className="upload-intro">
+          <p className="eyebrow">/ Analyze</p>
+          <h1 className="page-title">AI Deal Screening</h1>
+          <p className="mt-6 max-w-[34ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
             Upload an Offering Memorandum and receive an instant investment summary.
           </p>
         </header>
 
-        <div className="mt-8 rounded-2xl border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="upload-work">
+        <div>
           <DealUploader
             file={file}
             onFileChange={chooseFile}
@@ -215,13 +217,13 @@ function Index() {
           />
         </div>
 
-        {!isAnalyzing && <p className="mt-5 text-center text-sm text-muted-foreground">No memorandum to hand? <button type="button" className="text-brand-blue underline underline-offset-4" onClick={() => void openSample()}>See a sample report</button></p>}
+        {!isAnalyzing && <p className="mt-5 text-sm text-muted-foreground">No memorandum to hand? <button type="button" className="text-brand-blue underline underline-offset-4" onClick={() => void openSample()}>See a sample report</button></p>}
 
         {isAnalyzing ? <div className="mt-8"><AnalysisLoader progress={progress} onCancel={cancel} /></div> : null}
         {error && !isAnalyzing ? (
           <div
             role="alert"
-            className="mt-8 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+            className="mt-8 flex items-start gap-3 rounded-md border border-destructive/30 bg-destructive/5 p-5"
           >
             <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
             <div>
@@ -232,6 +234,7 @@ function Index() {
           </div>
         ) : null}
         {saved.length > 0 && !isAnalyzing ? <SavedReports reports={saved} onOpen={id => go({ report: id })} onDelete={id => void deleteSavedReport(id)} /> : null}
+        </div>
         </>}
       </div>
     </main>

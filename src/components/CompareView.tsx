@@ -15,8 +15,8 @@ export function CompareView({ reports, onRemove, onClear, onBack, onOpen }: { re
   const facts: [string, (r: Report) => string][] = [["Location", r => r.property.location], ["Asset type", r => r.property.assetType], ["Units", r => r.property.units], ["Year built", r => r.property.yearBuilt], ["Asking price", r => r.property.askingPrice]];
 
   return <section aria-label="Compare deals" className="min-w-0">
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-      <h1 className="text-2xl font-semibold text-navy">Compare deals</h1>
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+      <div><p className="eyebrow">/ Compare</p><h1 className="page-title">Compare deals</h1></div>
       <div className="flex flex-wrap gap-2"><Button variant="ghost" onClick={onBack}><ArrowLeft/>Back</Button>{reports.length > 0 && <Button variant="outline" onClick={() => downloadBlob(csvBlob(comparisonRows(reports)), "dealscreen-comparison.csv")}><Download/>Download for Excel (CSV)</Button>}{reports.length > 0 && <Button variant="outline" onClick={onClear}>Clear all</Button>}</div>
     </div>
     {reports.length === 0 ? <p className="mt-8 text-sm text-muted-foreground">No deals yet. Analyze an OM and click “Add to comparison”.</p> : <>

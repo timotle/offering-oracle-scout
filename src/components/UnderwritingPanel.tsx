@@ -61,7 +61,7 @@ export function UnderwritingPanel({ report }: { report: Report }) {
 
   return <div className="space-y-8">
     <div className="flex flex-wrap items-start justify-between gap-4">
-      <div className="max-w-3xl"><h2 className="text-lg font-semibold text-navy">Underwriting</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">Test your own price and loan. Every result is calculated from the assumptions below, with no AI. OM values are filled in where they were verified. The rest are plain defaults for you to change.</p></div>
+      <div className="max-w-3xl"><h2 className="section-title">Underwriting</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">Test your own price and loan. Every result is calculated from the assumptions below, with no AI. OM values are filled in where they were verified. The rest are plain defaults for you to change.</p></div>
       <div className="flex flex-wrap gap-2">
         {Object.keys(typed).length > 0 && <Button variant="ghost" onClick={() => save({})}><RotateCcw/>Reset</Button>}
         <Button variant="outline" disabled={!ready} onClick={() => { if (!ready) return; setFailed(false); void deliverFile(csvBlob(modelRows(report.property.name, values, origins)), reportFilename(report, "csv").replace(/-report\.csv$/, "-underwriting.csv")).catch(() => setFailed(true)); }}><Download/>Download for Excel (CSV)</Button>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, LoaderCircle, RefreshCw, Trash2, Users } from "lucide-react";
+import { ArrowLeft, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,8 +68,8 @@ export function PipelineBoard({ onBack }: { onBack: () => void }) {
   useEffect(() => { void run({ action: "list" }); }, [run]);
 
   return <section aria-label="Team pipeline" className="min-w-0">
-    <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-      <h1 className="flex items-center gap-2 text-2xl font-semibold text-navy"><Users className="size-6 text-brand-blue"/>Team pipeline</h1>
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+      <div><p className="eyebrow">/ Pipeline</p><h1 className="page-title">Team pipeline</h1></div>
       <div className="flex gap-2"><Button variant="ghost" onClick={onBack}><ArrowLeft/>Back</Button>{isValidTeamCode(team.code) && <Button variant="outline" disabled={busy} onClick={() => void run({ action: "list" })}><RefreshCw/>Refresh</Button>}</div>
     </div>
     <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); if (isValidTeamCode(draft.code.trim())) setTeam({ code: draft.code.trim(), name: draft.name.trim() }); else setError("Team code must be 6-40 letters, numbers, - or _."); }}>

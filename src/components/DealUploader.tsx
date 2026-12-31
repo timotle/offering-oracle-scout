@@ -65,10 +65,10 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
           if (!isAnalyzing && e.dataTransfer.files.length > 1) setError("One PDF at a time. Only the first file was used.");
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-12 text-center transition-colors",
+          "flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-5 py-16 text-center transition-colors",
           dragging
             ? "border-brand-blue bg-accent"
-            : "border-border bg-background/60 hover:border-brand-blue-light",
+            : "border-border bg-card/40 hover:border-brand-blue-light",
         )}
       >
         <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-brand-blue">
@@ -91,7 +91,7 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       {file ? (
-        <div className="flex items-center justify-between rounded-xl border bg-card px-4 py-3 shadow-[var(--shadow-card)]">
+        <div className="flex items-center justify-between rounded-md border bg-card px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <FileText className="size-5 shrink-0 text-brand-blue" />
             <div className="min-w-0">
