@@ -380,3 +380,9 @@ test("200 random clicks and keys never crash the app or start a second analysis"
   await expect(analyzeButton(page)).toBeVisible();
   await expect(page.getByText(/NaN|undefined|\[object/)).toHaveCount(0);
 });
+
+test("a PDF chosen before the page finishes loading is still picked up", async ({ page }) => {
+  await page.goto("/", { waitUntil: "commit" });
+  await page.setInputFiles("input[type=file]", PDF.stonegate);
+  await expect(analyzeButton(page)).toBeEnabled({ timeout: 15_000 });
+});

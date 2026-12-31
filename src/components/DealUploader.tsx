@@ -34,6 +34,14 @@ export function DealUploader({ file, onFileChange, onAnalyze, isAnalyzing, onOpe
     [onFileChange, isAnalyzing],
   );
 
+  // On a slow connection a PDF can be chosen before the page is ready to notice it.
+  const early = useRef(false);
+  useEffect(() => {
+    if (early.current) return;
+    early.current = true;
+    if (!file) accept(inputRef.current?.files?.[0]);
+  }, [accept, file]);
+
   // A PDF dropped beside the box would make the browser leave the app and open the file.
   useEffect(() => {
     const stay = (e: DragEvent) => e.preventDefault();
