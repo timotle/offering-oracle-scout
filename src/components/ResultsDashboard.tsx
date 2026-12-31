@@ -18,12 +18,11 @@ import { cn } from "@/lib/utils";
 
 const recommendationStyle = { Buy: "text-success", Consider: "text-warning", Pass: "text-destructive" };
 const severityStyle = { High: "bg-destructive/10 text-destructive", Medium: "bg-warning/15 text-foreground", Low: "bg-success/10 text-success" };
-const sourceStyle = { Explicit: "bg-accent text-brand-blue", Calculated: "bg-success/10 text-success", Missing: "bg-muted text-muted-foreground" };
 const sectionTitle = "text-lg font-semibold text-navy";
 const prose = "whitespace-pre-line break-words text-sm leading-7 text-muted-foreground";
 
 function SourceBadge({ metric }: { metric: Metric }) {
-  return <span className={cn("inline-flex max-w-full shrink-0 whitespace-nowrap rounded px-2 py-1 text-xs font-medium", sourceStyle[metric.sourceType])}>{metric.sourceType}</span>;
+  return <span className="max-w-full shrink-0 whitespace-nowrap text-xs text-muted-foreground">{metric.sourceType}</span>;
 }
 /** Only says something when there is a reason to look twice. Older reports carry no confidence. */
 function ConfidenceNote({ metric }: { metric: Metric }) {

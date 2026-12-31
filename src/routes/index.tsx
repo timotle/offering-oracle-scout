@@ -208,6 +208,8 @@ function Index() {
         </header>
 
         <div className="min-w-0">
+          {isAnalyzing ? <AnalysisLoader file={file} progress={progress} onCancel={cancel} /> : null}
+          <div className={isAnalyzing ? "hidden" : undefined}>
           <DealUploader
             file={file}
             onFileChange={chooseFile}
@@ -215,8 +217,8 @@ function Index() {
             isAnalyzing={isAnalyzing}
             onOpenSaved={file && savedCopyOf(saved, file) ? () => go({ report: savedCopyOf(saved, file)!.id }) : undefined}
           />
+          </div>
 
-        {isAnalyzing ? <div className="mt-8"><AnalysisLoader progress={progress} onCancel={cancel} /></div> : null}
         {error && !isAnalyzing ? (
           <div
             role="alert"

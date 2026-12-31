@@ -79,3 +79,17 @@ test("a failed analysis shows an error instead of a report", async ({ page }) =>
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Screening complete")).toHaveCount(0);
 });
+
+test("while a memo is analyzed, its own pages are shown and ticked off, and the upload box is out of the way", async ({ page }) => {
+  await mockN8n(page);
+  let answer = () => {};
+  const held = new Promise<void>(done => { answer = done; });
+  await page.route("**/webhook/dealscreen-analyze", async route => { if (route.request().method() === "POST") await held; return route.fallback(); });
+  await openApp(page);
+  await page.setInputFiles("input[type=file]", PDF.cedar);
+  await page.getByRole("button", { name: /Analyze Deal/ }).click();
+  await expect(page.getByTestId("reading-pages").locator("li[data-read=true]")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Upload an Offering Memorandum PDF" })).toBeHidden();
+  answer();
+  await expect(page.getByText("Screening complete")).toBeVisible();
+});
