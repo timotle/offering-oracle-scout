@@ -55,7 +55,7 @@ test("evidence search and type filter narrow the list", async ({ page }) => {
   await page.getByPlaceholder("Search keywords").fill("");
   await page.locator("select").last().selectOption("Risk");
   await expect(rows.first()).toBeVisible();
-  for (const label of await rows.locator("p.uppercase").allTextContents()) expect(label.toLowerCase()).toBe("risk");
+  for (const label of await rows.getByTestId("evidence-type").allTextContents()) expect(label.toLowerCase()).toBe("risk");
 });
 
 test("Ask the OM gives a verified answer with citations, or says Not in OM", async ({ page }) => {
@@ -78,4 +78,18 @@ test("a failed analysis shows an error instead of a report", async ({ page }) =>
   await page.getByRole("button", { name: /Analyze Deal/i }).click();
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Screening complete")).toHaveCount(0);
+});
+
+test("while a memo is analyzed, its own pages are shown and ticked off, and the upload box is out of the way", async ({ page }) => {
+  await mockN8n(page);
+  let answer = () => {};
+  const held = new Promise<void>(done => { answer = done; });
+  await page.route("**/webhook/dealscreen-analyze", async route => { if (route.request().method() === "POST") await held; return route.fallback(); });
+  await openApp(page);
+  await page.setInputFiles("input[type=file]", PDF.cedar);
+  await page.getByRole("button", { name: /Analyze Deal/ }).click();
+  await expect(page.getByTestId("reading-pages").locator("li[data-read=true]")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: "Upload an Offering Memorandum PDF" })).toBeHidden();
+  answer();
+  await expect(page.getByText("Screening complete")).toBeVisible();
 });

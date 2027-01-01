@@ -102,8 +102,8 @@ export function PipelineBoard({ onBack }: { onBack: () => void }) {
       <div className="flex gap-2"><Button variant="ghost" onClick={onBack}><ArrowLeft/>Back</Button>{isValidTeamCode(team.code) && <Button variant="outline" disabled={busy} onClick={() => void run({ action: "list" })}><RefreshCw/>Refresh</Button>}</div>
     </div>
     <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); if (isValidTeamCode(draft.code.trim())) setTeam({ code: draft.code.trim(), name: draft.name.trim() }); else setError("Team code must be 6-40 letters, numbers, - or _."); }}>
-      <label className="text-sm"><span className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">Team code</span><Input value={draft.code} onChange={e => setDraft({ ...draft, code: e.target.value })} placeholder="e.g. cbre-acq-team" className="w-56"/></label>
-      <label className="text-sm"><span className="mb-1 block text-xs uppercase tracking-wide text-muted-foreground">Your name</span><Input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} maxLength={60} placeholder="Optional" className="w-44"/></label>
+      <label className="text-sm"><span className="mb-1 block text-xs text-muted-foreground">Team code</span><Input value={draft.code} onChange={e => setDraft({ ...draft, code: e.target.value })} placeholder="e.g. cbre-acq-team" className="w-56"/></label>
+      <label className="text-sm"><span className="mb-1 block text-xs text-muted-foreground">Your name</span><Input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} maxLength={60} placeholder="Optional" className="w-44"/></label>
       <Button type="submit" variant="outline">Open pipeline</Button>
     </form>
     <p className="mt-2 text-xs text-muted-foreground">Everyone who uses the same team code sees the same deals. Only report summaries are saved, never the OM itself.</p>
